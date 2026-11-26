@@ -232,6 +232,12 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
+### 2026-11-26: Context for the Third Design Notebook (no code changed)
+- Decided: Abdullah asked for one file with every change since his first and second design notebooks, to give an AI model that will write the third; not the notebook itself. Mid-task he asked for no dates in the file, so he can place the work in his own meeting schedule, and for nothing describing the first two notebooks.
+- Changed: added `docs/NOTEBOOK_3_CONTEXT.md` and listed it in `docs/README.md`. It covers the whole period, including the design system that Report 3 left out: the work in five undated phases, decisions with reasons, the system, 42 engineering problems, measured results with their limits, requirement status, testing, numbers and suggested figures. A section for the team to fill in holds meetings, coach feedback, mechanical and electrical work and who did what, which the code cannot know. Names and the student ID are left out because the repository is public.
+- Tested: nothing to run. Counts from `git log`, `gh issue list`, `wc` and grep (124 commits since 12 October, 288 app tests, 52 Python, 6 end-to-end, database v12).
+- Next: if formal trials are run before the notebook is written, add their results to section 11.
+
 ### 2026-11-19: Poster context for an AI poster tool (no code changed)
 - Decided: Abdullah asked for a small Markdown file of context about his ICS (software) work only, for an AI tool that will write and design the poster; he will add photos of the scale and of the phone's result screen. The file gives facts, not poster text.
 - Changed: added `docs/POSTER_CONTEXT.md` and listed it in `docs/README.md`. It states only measured results (real-scale connection, the 34 g biscuit, about 3 s photo to result on the iPhone) and tells the tool not to invent an accuracy figure or use the placeholder benchmarks.
