@@ -43,7 +43,7 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 
 - **Branch:** `feature/scale-live-flow` holds all current work, and the Pi is on it. `main` is well behind and
   `origin/usb` is an older copy. Do not merge to `main` until Abdullah says so.
-- **App:** follows the black and white version of the Miqdar design system (`docs/DESIGN.md`), set in Thmanyah, in English and Arabic, light and dark. There are no accounts, by decision. A fresh clone needs `mobile/assets/fonts/install_thmanyah.sh` before it builds.
+- **App:** follows the black and white version of the Miqdar design system (`docs/DESIGN.md`), set in Thmanyah, in English and Arabic, light and dark. Accounts are optional: Sign in with Apple through Supabase (2026-12-03), and the diary stays on the phone either way. A fresh clone needs `mobile/assets/fonts/install_thmanyah.sh` before it builds.
 - **Real scale, new app, verified 2026-11-02:** connects at `foodscale.local`, shows the true reading (0 g, sensor ok),
   Zero works, and an empty-plate capture is refused.
 - **Real food on the real scale, 2026-11-05:** Abdullah captured real food with the current flow (a 34 g biscuit, 146 kcal, by his photos). The Pi's log shows 8 results, 3 to 17 s from photo to result. No accuracy was measured.
@@ -96,7 +96,7 @@ mobile/lib/
   models/ramadan.dart     Ramadan dates (Umm al-Qura, hijri package) and when to suggest the mode
   models/doctor_report.dart  The doctor's report, worked out from the user's meals; services/report_html.dart draws it
   models/                 also water, glucose (blood sugar log), weekly_summary, adaptive_goal
-  services/               also open_food_facts (barcode lookup), barcode_reader (barcodes in scale photos), health_sync (Apple Health / Health Connect)
+  services/               also open_food_facts (barcode lookup), barcode_reader (barcodes in scale photos), health_sync (Apple Health / Health Connect), account_service (Sign in with Apple through Supabase; a fake in tests)
   theme.dart              All colors (context.mq) and text styles (MiqdarType)
   miqdar_icons.dart       Icons from mobile/assets/fonts, generated; see the README there
 mobile/assets/branding/logo/  The logo's source files and build_logo.py, which traces them into lib/ui/widgets/miqdar_logo_paths.dart
@@ -154,9 +154,10 @@ On the Pi after new code: `git pull origin feature/scale-live-flow && ./install_
 - Restart the simulated scale between test runs, or the last capture reopens as a new review.
 
 **App honesty**
-- Do not add a screen that looks like sign-in, pairing or sync unless it really does that. The one exception is Welcome's
-  Sign Up and Log In, which Abdullah asked for on 2026-11-07 ahead of the accounts he will build; they must keep saying
-  accounts are not ready until they work. No fake numbers
+- Do not add a screen that looks like sign-in, pairing or sync unless it really does that. Welcome's Sign Up and Log In
+  now open Sign in with Apple, which works. The one exception is the Google button beside it, which Abdullah wanted for
+  the look: it must keep saying Google sign-in is not ready until it works. Never give a false reason for something
+  missing (for example "for your data safety" when it is simply not built). No fake numbers
   (there is no battery sensor, so never show a battery level).
 - The default diary holds only real meals. Sample meals exist only in the demo (`account.isDemo`), which must never
   write to the database, and in Showcase Scenarios, which each write to their own database file
@@ -219,6 +220,7 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the root, created only when
 - 2026-11-14: after the competitor research, through `/grill-me` he chose: favourites and copying a meal or day; a piece/cup count Gemini fills and the user corrects (dates and coffee are logged on the scale, no one-tap buttons); water tracking; blood sugar typed in mg/dL beside meals in diabetes mode, a plain log; barcode from the phone and automatically from the scale photo, with Gemini label reading as fallback (a second number source besides Gemini, by his choice); a weekly summary; an adaptive calorie goal offered as a suggestion; Apple Health sync. He declined a medical notice and photo consent screen, "how was it cooked" choices, shared-platter weighing, SFDA tables in the app, and the LED. He decides before each feature whether there is time. Spec in issue #32.
 - 2026-11-15: Add Meal detects each added food automatically: 5 s at rest, 20 g or more per food, all photos to Gemini in one request at Done. Switchable on Add Meal.
 - 2026-11-14: for his instructor meeting he asked for ready-made flows in Profile or Settings, instead of new accounts or logging data live: one from the splash and login, one for people with diabetes, one for everything built. Agents chose the four scenarios and their data.
+- 2026-12-03: he decided to build real Sign in with Apple now, through Supabase, rather than wait until after the expo; Google later. He asked for the Google button to stay, with a TestFlight beta notice. Accounts identify the person; the diary stays on the phone.
 - 2026-11-05: on the scale, a single food goes from Capture straight to one Analyzing screen with Cancel, then to a result with Save. No "Photo sent" screen and no Capture on the result. Add Next Food is a separate flow and keeps its own screens.
 
 ## Open decisions
@@ -230,7 +232,7 @@ Waiting for Abdullah. Do not settle these alone.
    the devices (Wi-Fi and Pi login), or make the repository private. Going private also needs login on the Pi for `git pull`.
 2. **Enable Gemini billing.** On 2026-11-04 he chose to stay on the free plan for now and pay later if other people will test the app. Now due: the TestFlight expo plan (#45) needs it, with a spending cap.
 3. **Merge to `main`.** Only when he says.
-4. **The Profile tab's Arabic name.** The design system says حسابي ("my account"). The app says ملفي, changed by another session on 2026-11-05 because there are no accounts. The new design left it as ملفي.
+4. **The Profile tab's Arabic name.** The design system says حسابي ("my account"). The app says ملفي, changed by another session on 2026-11-05 because there were no accounts. The new design left it as ملفي. Since 2026-12-03 there are optional accounts, so حسابي fits again; still his call.
 
 Settled 2026-11-02: boot start and tunnel off (done); Change Food and Add Side stay, because they are the way to log food
 when Gemini is down; USB-C is dropped in favor of Wi-Fi.
@@ -238,6 +240,13 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 ## Change log
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
+
+### 2026-12-03: Sign in with Apple, through Supabase
+- Decided: Abdullah first asked for Google and Apple buttons that only show a message saying the app is on TestFlight and "for your data safety" requires signing in without them. That wording was declined as a false reason (the honesty rule). He then chose to build real Sign in with Apple now; the Google button stays, with an honest "coming with the App Store release" notice.
+- Changed: Welcome's Sign Up and Log In open a sheet (`ui/widgets/account_sheet.dart`): Continue with Apple (real), Continue with Google (notice with a TestFlight beta tag), Continue without an account. `services/account_service.dart`: native Apple sign-in with a hashed nonce, then Supabase `signInWithIdToken`; Apple's name is kept on first sign-in; builds without the Supabase settings show Apple as unavailable. Profile has an Account group: Sign in with Apple, or Signed in with Apple, Sign Out and Delete Account (Apple requires in-app deletion); deleting keeps the diary on the phone. Privacy & Data says what the account keeps. Supabase: Apple provider on, client id = the bundle id; migration `delete_my_account()`. Runner entitlement `com.apple.developer.applesignin`. `run_simulator.sh` and `run_iphone.sh` pass `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from `.env`. Packages: supabase_flutter, sign_in_with_apple (also draws the Apple logo), flutter_svg (Google's G), crypto.
+- Tested: `flutter analyze`; 298 unit tests, 10 new in `account_test.dart` (fake account service: sign in, cancel, failure messages, unavailable build, sign out, delete and failed delete; the sheet in English and Arabic). `delete_my_account` against the real project with an anonymous user (deleted; refused when not signed in). A temporary tour on the throwaway simulator, screenshots looked at: the sheet in English and Arabic, the Google notice, Profile's Account group in English light. His simulator rebuilt with his data (6 meals, onboarded); it opens on Welcome because the First Launch showcase is active, not because data was lost. App closed afterwards.
+- Not tested / risks: NO real Apple sign-in has run: the simulator has no Apple ID, and Xcode still sees only his free Personal Team (4356Y5FG26), which cannot sign the Apple sign-in capability, so `./run_iphone.sh` will fail until Xcode has the paid team. Profile's account rows not looked at in Arabic or dark. Before the App Store (not TestFlight), Apple also requires revoking the Apple token when an account is deleted; that needs a Sign in with Apple key (.p8) and is not built. The first `flutter test` build after adding packages failed with "Runner.app not found"; the retry passed.
+- Next: Abdullah refreshes Xcode's account (Settings → Accounts) once Apple's approval email arrives; then switch `DEVELOPMENT_TEAM` to the paid team, run `./run_iphone.sh` and try Sign in with Apple on the iPhone.
 
 ### 2026-12-03: Supabase tables, access rules and anonymous sign-in (ticket #46)
 - Decided: Abdullah asked mid-task whether real Google and Apple login would delay the plan. Answer: about one day (Apple requires Sign in with Apple when Google login is offered, and in-app account deletion); advised after the expo, because the diary stays on the phone and anonymous phones can be upgraded to real accounts later. He has not decided.

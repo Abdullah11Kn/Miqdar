@@ -24,7 +24,11 @@ fi
 defines="$(mktemp)"
 trap 'rm -f "$defines"' EXIT
 chmod 600 "$defines"
-printf '{"GEMINI_API_KEY":"%s","MIQDAR_API_URL":"%s"}\n' "$gemini_key" "$scale_url" > "$defines"
+# Miqdar accounts (Sign in with Apple): the project's address and its public key, both from .env
+supabase_url="$(sed -n -E 's/^SUPABASE_URL=["'\'']?([^"'\'']*)["'\'']?.*$/\1/p' "$project_dir/.env" 2>/dev/null | head -n 1)"
+supabase_key="$(sed -n -E 's/^SUPABASE_PUBLISHABLE_KEY=["'\'']?([^"'\'']*)["'\'']?.*$/\1/p' "$project_dir/.env" 2>/dev/null | head -n 1)"
+printf '{"GEMINI_API_KEY":"%s","MIQDAR_API_URL":"%s","SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s"}\n' \
+  "$gemini_key" "$scale_url" "$supabase_url" "$supabase_key" > "$defines"
 
 # Thmanyah's licence keeps the fonts out of git
 [[ -f "$project_dir/mobile/assets/fonts/thmanyah/thmanyah-sans-Regular.otf" ]] || "$project_dir/mobile/assets/fonts/install_thmanyah.sh"

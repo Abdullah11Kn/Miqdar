@@ -20,6 +20,7 @@ import 'models/weekly_summary.dart';
 import 'models/doctor_report.dart';
 import 'models/nutrition.dart';
 import 'models/ramadan.dart';
+import 'services/account_service.dart';
 import 'services/alert_service.dart';
 import 'services/barcode_reader.dart';
 import 'services/health_sync.dart';
@@ -72,9 +73,41 @@ class MiqdarController extends ChangeNotifier {
     ReminderScheduler? reminderScheduler,
     BarcodeReader? barcodeReader,
     HealthSync? healthSync,
-  })  : reminderScheduler = reminderScheduler ?? LocalNotificationReminders(),
+    AccountService? accounts,
+  })  : accounts = accounts ?? AccountService.shared,
+        reminderScheduler = reminderScheduler ?? LocalNotificationReminders(),
         barcodeReader = barcodeReader ?? PhotoBarcodeReader(),
         healthSync = healthSync ?? PlatformHealthSync();
+
+  /// Miqdar accounts (Sign in with Apple through Supabase). The diary stays on the phone.
+  final AccountService accounts;
+
+  /// The signed-in account, or null when the person uses Miqdar without one.
+  CloudAccount? cloudAccount;
+
+  /// Signs in with Apple and starts the app with the name Apple gave. Null when cancelled;
+  /// throws [AccountException] when it fails.
+  Future<CloudAccount?> signInWithApple() async {
+    final signedIn = await accounts.signInWithApple();
+    if (signedIn == null) return null;
+    cloudAccount = signedIn;
+    signIn(email: signedIn.email ?? '', displayName: signedIn.name);
+    return signedIn;
+  }
+
+  /// Signs out of the account on this phone. The diary stays.
+  Future<void> signOutOfAccount() async {
+    await accounts.signOut();
+    cloudAccount = null;
+    notifyListeners();
+  }
+
+  /// Deletes the account on the server. The diary on this phone stays until Delete All My Data.
+  Future<void> deleteCloudAccount() async {
+    await accounts.deleteAccount();
+    cloudAccount = null;
+    notifyListeners();
+  }
 
   /// Apple Health (Health Connect on Android); used only while [healthSyncOn].
   final HealthSync healthSync;
@@ -425,6 +458,7 @@ class MiqdarController extends ChangeNotifier {
     DateFormat.useNativeDigitsByDefaultFor('ar', false);
     await localDatabase.initialize();
     await restorePreferences();
+    cloudAccount = accounts.current;
     final savedUrl = await localDatabase.getSetting('api_base_url');
     // A URL passed with --dart-define=MIQDAR_API_URL wins over the one saved last time.
     const launchUrl = String.fromEnvironment('MIQDAR_API_URL');

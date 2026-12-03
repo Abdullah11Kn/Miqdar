@@ -8,6 +8,7 @@ import '../app.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import 'screens.dart';
+import 'widgets/account_sheet.dart';
 import 'widgets/miqdar_logo.dart';
 
 /// The logo's mark width on the splash, and where Welcome takes it from.
@@ -234,8 +235,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
   }
 
   void _getStarted() {
+    MiqdarScope.of(context).signIn(email: '');
+    _continueIntoApp();
+  }
+
+  /// After Get Started or Sign in with Apple: the body profile first time, then the app.
+  void _continueIntoApp() {
     final controller = MiqdarScope.of(context);
-    controller.signIn(email: '');
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => controller.needsBodyProfile
@@ -250,54 +256,30 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
   }
 
-  /// Sign Up and Log In are in place for accounts that do not exist yet, so they say so.
-  void _accountsComingSoon() {
-    final s = S.of(context);
+  /// Sign Up and Log In: Sign in with Apple, or carry on without an account.
+  void _openAccounts({required bool signUp}) {
+    final controller = MiqdarScope.of(context);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       backgroundColor: MiqdarTokens.dark.surface,
       // Sheets take the app's theme, so this one is told it sits on the black Welcome.
-      builder: (_) => _onBlack(Builder(builder: (sheet) {
-        final c = sheet.mq;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  s.tr('Accounts are coming soon', 'الحسابات قادمة قريبًا'),
-                  style: MiqdarType.titleSection.copyWith(color: c.ink),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  s.tr(
-                    'Signing up and logging in are not ready yet. Until then, Miqdar works without an account and keeps your diary on this phone.',
-                    'إنشاء الحساب وتسجيل الدخول غير متاحين بعد. حتى ذلك الحين يعمل مقدار دون حساب، ويحفظ مذكرتك على هذا الهاتف.',
-                  ),
-                  style: MiqdarType.body.copyWith(color: c.inkMuted),
-                ),
-                const SizedBox(height: 24),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                  onPressed: () {
-                    Navigator.of(sheet).pop();
-                    _getStarted();
-                  },
-                  child: Text(s.tr('Get Started', 'ابدأ الآن')),
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.of(sheet).pop(),
-                  child: Text(s.tr('Not Now', 'ليس الآن')),
-                ),
-              ],
-            ),
-          ),
-        );
-      })),
+      builder: (_) => _onBlack(Builder(
+        builder: (sheet) => AccountSheet(
+          signUp: signUp,
+          appleAvailable: controller.accounts.available,
+          onApple: () async => await controller.signInWithApple() != null,
+          onSignedIn: () {
+            Navigator.of(sheet).pop();
+            _continueIntoApp();
+          },
+          onContinueWithoutAccount: () {
+            Navigator.of(sheet).pop();
+            _getStarted();
+          },
+        ),
+      )),
     );
   }
 
@@ -422,7 +404,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                               foregroundColor: c.ink,
                               side: BorderSide(color: c.inkMuted, width: 1),
                             ),
-                            onPressed: _accountsComingSoon,
+                            onPressed: () => _openAccounts(signUp: true),
                             child: Text(s.tr('Sign Up', 'إنشاء حساب'), style: MiqdarType.button.copyWith(fontSize: 17)),
                           ),
                         ),
@@ -435,7 +417,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                               foregroundColor: c.ink,
                               minimumSize: const Size.fromHeight(48),
                             ),
-                            onPressed: _accountsComingSoon,
+                            onPressed: () => _openAccounts(signUp: false),
                             child: Text(s.tr('Log In', 'تسجيل الدخول'), style: MiqdarType.button.copyWith(fontSize: 17)),
                           ),
                         ),

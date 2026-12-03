@@ -5,6 +5,7 @@ import '../app.dart';
 import '../app_controller.dart';
 import '../l10n/strings.dart';
 import '../models/nutrition.dart';
+import '../services/account_service.dart';
 import '../theme.dart';
 import 'screens.dart';
 import 'diabetes_widgets.dart';
@@ -75,6 +76,38 @@ class ProfileScreen extends StatelessWidget {
             ],
           ),
         ),
+
+        if (!account.isDemo && !controller.inShowcase && controller.accounts.available)
+          MiqdarListGroup(
+            title: s.tr('Account', 'الحساب'),
+            children: [
+              if (controller.cloudAccount == null)
+                MiqdarSettingsRow(
+                  icon: MiqdarIcons.person,
+                  title: s.tr('Sign in with Apple', 'تسجيل الدخول عبر Apple'),
+                  subtitle: s.tr('Optional. Your diary stays on this phone.', 'اختياري. يبقى سجلك على هذا الهاتف.'),
+                  onTap: () => _signInWithApple(context, controller),
+                )
+              else ...[
+                MiqdarSettingsRow(
+                  icon: MiqdarIcons.verified,
+                  title: s.tr('Signed in with Apple', 'مسجّل الدخول عبر Apple'),
+                  subtitle: controller.cloudAccount!.email ?? controller.cloudAccount!.name,
+                ),
+                MiqdarSettingsRow(
+                  icon: MiqdarIcons.logout,
+                  title: s.tr('Sign Out', 'تسجيل الخروج'),
+                  onTap: () => controller.signOutOfAccount(),
+                ),
+                MiqdarSettingsRow(
+                  icon: MiqdarIcons.deleteForever,
+                  title: s.tr('Delete Account', 'حذف الحساب'),
+                  danger: true,
+                  onTap: () => _confirmDeleteAccount(context, controller),
+                ),
+              ],
+            ],
+          ),
 
         if (!account.isDemo)
           MiqdarListGroup(
@@ -234,6 +267,61 @@ class ProfileScreen extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  Future<void> _signInWithApple(BuildContext context, MiqdarController controller) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await controller.signInWithApple();
+    } on AccountException catch (e) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(e.code == 'network'
+            ? s.tr('Could not reach Miqdar. Check the internet connection and try again.',
+                'تعذّر الوصول إلى مقدار. تحقّق من الاتصال بالإنترنت وحاول مجددًا.')
+            : s.tr('Sign in with Apple did not finish. Try again.', 'لم يكتمل تسجيل الدخول عبر Apple. حاول مجددًا.')),
+      ));
+    }
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context, MiqdarController controller) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.tr('Delete your account?', 'حذف حسابك؟')),
+        content: Text(s.tr(
+          'This permanently deletes your Miqdar account and signs you out. Your diary on this phone stays; to remove it too, use Delete All My Data in Privacy & Data.',
+          'سيحذف هذا حسابك في مقدار نهائياً ويسجّل خروجك. يبقى سجلك على هذا الهاتف؛ ولحذفه أيضاً استخدم «حذف جميع بياناتي» في الخصوصية والبيانات.',
+        )),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.tr('Cancel', 'إلغاء'))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: context.mq.danger),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.tr('Delete Account', 'حذف الحساب')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await controller.deleteCloudAccount();
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(s.tr('Your account was deleted.', 'حُذف حسابك.')),
+      ));
+    } on AccountException catch (e) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(e.code == 'network'
+            ? s.tr('Could not reach Miqdar, so the account was not deleted. Try again when online.',
+                'تعذّر الوصول إلى مقدار، فلم يُحذف الحساب. حاول مجددًا عند الاتصال.')
+            : s.tr('The account could not be deleted. Try again.', 'تعذّر حذف الحساب. حاول مجددًا.')),
+      ));
+    }
   }
 
   void _showEditNameSheet(BuildContext context, MiqdarController controller) {
@@ -728,8 +816,16 @@ class PrivacyAndDataScreen extends StatelessWidget {
                         icon: MiqdarIcons.phoneIphone,
                         title: s.tr('This phone', 'هذا الهاتف'),
                         body: s.tr(
-                          'Your meals, meal photos, goals, preferences, body profile and diabetes answers are stored here. There is no Miqdar account or cloud copy, so removing the app removes them. Your body profile and diabetes answers are not sent to Gemini.',
-                          'تُحفظ هنا وجباتك وصورها وأهدافك وتفضيلاتك وبياناتك الجسدية وإجاباتك عن السكري. لا يوجد حساب أو نسخة سحابية لمقدار، لذا فإن حذف التطبيق يحذفها. لا تُرسل بياناتك الجسدية ولا إجاباتك عن السكري إلى Gemini.',
+                          'Your meals, meal photos, goals, preferences, body profile and diabetes answers are stored here. There is no cloud copy of them, even when you sign in, so removing the app removes them. Your body profile and diabetes answers are not sent to Gemini.',
+                          'تُحفظ هنا وجباتك وصورها وأهدافك وتفضيلاتك وبياناتك الجسدية وإجاباتك عن السكري. لا توجد نسخة سحابية منها حتى عند تسجيل الدخول، لذا فإن حذف التطبيق يحذفها. لا تُرسل بياناتك الجسدية ولا إجاباتك عن السكري إلى Gemini.',
+                        ),
+                      ),
+                      _PrivacyRow(
+                        icon: MiqdarIcons.person,
+                        title: s.tr('Your account', 'حسابك'),
+                        body: s.tr(
+                          'Only if you sign in with Apple: Miqdar\'s server, run on Supabase, keeps your account: an id from Apple, the email Apple shares (it can be a private relay address) and your name. Your diary is not copied there. Delete Account in Profile removes it.',
+                          'فقط إذا سجّلت الدخول عبر Apple: يحتفظ خادم مقدار، المشغَّل على Supabase، بحسابك: معرّف من Apple، والبريد الذي تشاركه Apple (وقد يكون عنواناً وسيطاً خاصاً)، واسمك. لا يُنسخ سجلك إليه. ويحذفه «حذف الحساب» في ملفي.',
                         ),
                       ),
                       _PrivacyRow(
