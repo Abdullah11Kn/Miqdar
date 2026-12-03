@@ -23,6 +23,7 @@ import 'models/ramadan.dart';
 import 'services/account_service.dart';
 import 'services/alert_service.dart';
 import 'services/barcode_reader.dart';
+import 'services/cloud_scale.dart';
 import 'services/health_sync.dart';
 import 'services/open_food_facts.dart';
 import 'services/api_service.dart';
@@ -74,13 +75,95 @@ class MiqdarController extends ChangeNotifier {
     BarcodeReader? barcodeReader,
     HealthSync? healthSync,
     AccountService? accounts,
+    ScaleCloud? scaleCloud,
   })  : accounts = accounts ?? AccountService.shared,
+        scaleCloud = scaleCloud ?? ScaleCloud.shared,
         reminderScheduler = reminderScheduler ?? LocalNotificationReminders(),
         barcodeReader = barcodeReader ?? PhotoBarcodeReader(),
         healthSync = healthSync ?? PlatformHealthSync();
 
   /// Miqdar accounts (Sign in with Apple through Supabase). The diary stays on the phone.
   final AccountService accounts;
+
+  /// Linking a scale over the internet, through Supabase (issue #45).
+  final ScaleCloud scaleCloud;
+
+  /// The scale this phone holds over the internet, or null when it uses the scale's address.
+  ScaleClaim? get linkedScale => apiService.cloudScale?.claim;
+
+  /// Set when another phone linked to the scale this phone held; cleared on the next link.
+  bool scaleTakenByAnotherPhone = false;
+
+  bool _checkingLink = false;
+
+  /// Links this phone to a scale with the code from its QR, from any network. Throws
+  /// [ScaleCloudException]: invalid_code, network, failed or unavailable.
+  Future<ScaleClaim> linkScale(String scaleId, String code) async {
+    final claim = await scaleCloud.claim(scaleId.trim(), code.trim());
+    await _openLink(claim);
+    return claim;
+  }
+
+  Future<void> _openLink(ScaleClaim claim) async {
+    final link = CloudScaleLink(claim, scaleCloud.channelFor(claim));
+    if (!await link.open()) {
+      await link.close();
+      throw const ScaleCloudException('network', 'could not join the scale channel');
+    }
+    await apiService.cloudScale?.close();
+    apiService.cloudScale = link;
+    scaleTakenByAnotherPhone = false;
+    _scaleFailures = 0;
+    scaleConnectionIssue = null;
+    scaleDevice = scaleDevice.copyWith(online: false);
+    notifyListeners();
+  }
+
+  /// Stops using the scale over the internet and lets another phone link to it.
+  Future<void> unlinkScale() async {
+    final link = apiService.cloudScale;
+    if (link == null) return;
+    apiService.cloudScale = null;
+    await link.close();
+    await scaleCloud.release(link.claim.scaleId);
+    scaleDevice = scaleDevice.copyWith(online: false);
+    notifyListeners();
+    unawaited(checkServer());
+  }
+
+  /// At launch: reopens the scale this phone still holds.
+  Future<void> _restoreLinkedScale() async {
+    if (!scaleCloud.available || account.isDemo) return;
+    try {
+      final claim = await scaleCloud.myClaim();
+      if (claim != null && apiService.cloudScale == null) await _openLink(claim);
+    } catch (_) {
+      // Offline at launch: the scale's address still works on the same Wi-Fi.
+    }
+  }
+
+  /// The linked scale has gone quiet: either it is off, or another phone took it over.
+  Future<void> _checkStillLinked() async {
+    final link = apiService.cloudScale;
+    if (link == null || _checkingLink) return;
+    _checkingLink = true;
+    try {
+      final claim = await scaleCloud.myClaim();
+      if (apiService.cloudScale != link) return;
+      if (claim == null || claim.session != link.claim.session) {
+        apiService.cloudScale = null;
+        await link.close();
+        scaleTakenByAnotherPhone = claim == null;
+        scaleConnectionIssue = 'This phone is no longer linked to the scale. Scan its code to link again.';
+        if (claim != null) await _openLink(claim);
+        notifyListeners();
+      }
+    } catch (_) {
+      // Could not find out; the scale may just be off. Ask again later.
+    } finally {
+      _checkingLink = false;
+    }
+  }
 
   /// The signed-in account, or null when the person uses Miqdar without one.
   CloudAccount? cloudAccount;
@@ -478,6 +561,7 @@ class MiqdarController extends ChangeNotifier {
   }
 
   Future<void> _initializeNetworkFeatures() async {
+    await _restoreLinkedScale();
     await checkServer();
     await syncScaleLive();
     await refreshRecommendations();
@@ -543,6 +627,9 @@ class MiqdarController extends ChangeNotifier {
   @override
   void dispose() {
     _liveScaleTimer?.cancel();
+    final link = apiService.cloudScale;
+    apiService.cloudScale = null;
+    unawaited(link?.close());
     super.dispose();
   }
 
@@ -786,6 +873,8 @@ class MiqdarController extends ChangeNotifier {
       scaleConnectionIssue = error is ApiException
           ? error.message
           : 'Scale not found. Check that it is on and on the same network.';
+      // Over the internet, a scale gone quiet for a few seconds may have been taken by another phone.
+      if (apiService.linkedThroughCloud && _scaleFailures % 6 == 0) unawaited(_checkStillLinked());
       if (scaleDevice.online && _scaleFailures >= _offlineAfterFailures) {
         scaleDevice = scaleDevice.copyWith(online: false, captureState: 'idle');
         connectionStatus = 'Server unreachable';

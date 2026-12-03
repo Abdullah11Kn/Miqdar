@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/food_catalog.dart';
 import '../models/nutrition.dart';
+import 'cloud_scale.dart';
 import 'gemini_service.dart';
 import 'open_food_facts.dart';
 
@@ -161,6 +162,24 @@ class ApiService {
       cleaned = cleaned.substring(0, cleaned.length - 1);
     }
     baseUrl = cleaned;
+  }
+
+  /// Set while this phone holds a scale through Supabase (any network). Every scale call then goes
+  /// through it instead of the scale's address; the answers are the same.
+  CloudScaleLink? cloudScale;
+
+  bool get linkedThroughCloud => cloudScale != null;
+
+  Future<http.Response> _scaleGet(String path, Duration timeout) {
+    final cloud = cloudScale;
+    if (cloud != null) return cloud.request('GET', path, timeout: timeout);
+    return _client.get(Uri.parse('$baseUrl$path'), headers: _jsonHeaders).timeout(timeout);
+  }
+
+  Future<http.Response> _scalePost(String path, Map<String, dynamic> body, Duration timeout) {
+    final cloud = cloudScale;
+    if (cloud != null) return cloud.request('POST', path, body: body, timeout: timeout);
+    return _client.post(Uri.parse('$baseUrl$path'), headers: _jsonHeaders, body: jsonEncode(body)).timeout(timeout);
   }
 
   Map<String, String> get _jsonHeaders => {
@@ -337,9 +356,7 @@ class ApiService {
   }
 
   Future<Map<String, dynamic>> health() async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/health'), headers: _jsonHeaders)
-        .timeout(const Duration(seconds: 5));
+    final response = await _scaleGet('/health', const Duration(seconds: 5));
     if (response.statusCode != 200) {
       throw ApiException('Server health check failed: ${response.body}');
     }
@@ -348,9 +365,9 @@ class ApiService {
 
   /// Fetches real-time telemetry from physical scale (/scale/live).
   Future<Map<String, dynamic>> getScaleLive() async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/scale/live'), headers: _jsonHeaders)
-        .timeout(const Duration(seconds: 4));
+    final cloud = cloudScale;
+    final response =
+        cloud != null ? cloud.live() : await _scaleGet('/scale/live', const Duration(seconds: 4));
     if (response.statusCode != 200) {
       throw ApiException(_describeScaleHttpFailure(response));
     }
@@ -359,18 +376,25 @@ class ApiService {
 
   /// The full last capture, photo included. /scale/live only carries its summary.
   Future<Map<String, dynamic>> getLatestScaleCapture() async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/scale/capture/latest'), headers: _jsonHeaders)
-        .timeout(const Duration(seconds: 15));
+    final response = await _scaleGet('/scale/capture/latest', const Duration(seconds: 15));
     if (response.statusCode != 200) {
       throw ApiException(_describeScaleHttpFailure(response));
     }
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
 
+  /// Where the scale is reached, for error messages.
+  String get _scaleWhere => cloudScale == null ? baseUrl : 'the scale over the internet';
+
   String _describeScaleHttpFailure(http.Response response) {
     final status = response.statusCode;
     final body = response.body;
+    if (body.contains('SCALE_OFFLINE')) {
+      return 'The scale is not online. Check that it is on and connected to the internet.';
+    }
+    if (body.contains('SCALE_APP_NOT_RUNNING')) {
+      return 'The scale is online, but its app is not running.';
+    }
     if (status == 530 || body.contains('1033')) {
       return 'This tunnel URL is no longer active. Read the current one from the scale screen.';
     }
@@ -389,9 +413,7 @@ class ApiService {
   /// Sends a remote Tare command to the physical scale (/scale/tare).
   Future<bool> remoteScaleTare() async {
     try {
-      final response = await _client
-          .post(Uri.parse('$baseUrl/scale/tare'), headers: _jsonHeaders, body: jsonEncode({}))
-          .timeout(const Duration(seconds: 8));
+      final response = await _scalePost('/scale/tare', {}, const Duration(seconds: 8));
       if (response.statusCode == 200) {
         final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
         return body['success'] as bool? ?? true;
@@ -404,24 +426,22 @@ class ApiService {
   /// [warning] is a short English line for a passed health limit; the touchscreen draws it in red.
   Future<void> postScaleResult(RecognitionResult result, {String? warning}) async {
     try {
-      await _client
-          .post(
-            Uri.parse('$baseUrl/scale/capture/result'),
-            headers: _jsonHeaders,
-            body: jsonEncode({
-              'event_id': result.eventId,
-              'food': {'name_en': result.nameEn},
-              'nutrients': {
-                'calories_kcal': result.nutrients.calories,
-                'carbohydrate_g': result.nutrients.carbohydrates,
-                'protein_g': result.nutrients.protein,
-                'fat_g': result.nutrients.fat,
-                'sugar_g': result.nutrients.sugar,
-              },
-              if (warning != null) 'warning': warning,
-            }),
-          )
-          .timeout(const Duration(seconds: 8));
+      await _scalePost(
+        '/scale/capture/result',
+        {
+          'event_id': result.eventId,
+          'food': {'name_en': result.nameEn},
+          'nutrients': {
+            'calories_kcal': result.nutrients.calories,
+            'carbohydrate_g': result.nutrients.carbohydrates,
+            'protein_g': result.nutrients.protein,
+            'fat_g': result.nutrients.fat,
+            'sugar_g': result.nutrients.sugar,
+          },
+          if (warning != null) 'warning': warning,
+        },
+        const Duration(seconds: 8),
+      );
     } catch (_) {
       // The scale's own screen is a convenience; the phone already has the result.
     }
@@ -431,13 +451,11 @@ class ApiService {
   /// Returns false if the scale could not be told, so a save it asked for can be reported again.
   Future<bool> postMealOutcome(String eventId, String outcome, {String? food, double? kcal}) async {
     try {
-      final response = await _client
-          .post(
-            Uri.parse('$baseUrl/scale/capture/outcome'),
-            headers: _jsonHeaders,
-            body: jsonEncode({'event_id': eventId, 'outcome': outcome, 'food': food, 'kcal': kcal}),
-          )
-          .timeout(const Duration(seconds: 8));
+      final response = await _scalePost(
+        '/scale/capture/outcome',
+        {'event_id': eventId, 'outcome': outcome, 'food': food, 'kcal': kcal},
+        const Duration(seconds: 8),
+      );
       return response.statusCode == 200;
     } catch (_) {
       return false;
@@ -450,20 +468,14 @@ class ApiService {
   Future<Map<String, dynamic>> captureFromScale({String? hint}) async {
     final http.Response response;
     try {
-      response = await _client
-          .post(
-            Uri.parse('$baseUrl/scale/capture'),
-            headers: _jsonHeaders,
-            body: jsonEncode({'save': false, if (hint != null) 'hint': hint}),
-          )
-          .timeout(captureTimeout);
+      response = await _scalePost('/scale/capture', {'save': false, if (hint != null) 'hint': hint}, captureTimeout);
     } on TimeoutException {
       throw const RecognitionException(
         'CAPTURE_STILL_RUNNING',
         'The scale is taking longer than usual. The result will open here as soon as it is ready.',
       );
     } catch (error) {
-      throw RecognitionException('SERVER_UNREACHABLE', 'Cannot connect to $baseUrl ($error).');
+      throw RecognitionException('SERVER_UNREACHABLE', 'Cannot connect to $_scaleWhere ($error).');
     }
     Map<String, dynamic>? body;
     try {
@@ -482,11 +494,9 @@ class ApiService {
   Future<Map<String, dynamic>?> plateAction(String action) async {
     final http.Response response;
     try {
-      response = await _client
-          .post(Uri.parse('$baseUrl/scale/plate/$action'), headers: _jsonHeaders, body: jsonEncode({}))
-          .timeout(captureTimeout);
+      response = await _scalePost('/scale/plate/$action', {}, captureTimeout);
     } catch (error) {
-      throw RecognitionException('SERVER_UNREACHABLE', 'Cannot connect to $baseUrl ($error).');
+      throw RecognitionException('SERVER_UNREACHABLE', 'Cannot connect to $_scaleWhere ($error).');
     }
     Map<String, dynamic>? body;
     try {
@@ -500,9 +510,7 @@ class ApiService {
   }
 
   Future<Uint8List> getPlatePhoto(int step) async {
-    final response = await _client
-        .get(Uri.parse('$baseUrl/scale/plate/photo?step=$step'), headers: _jsonHeaders)
-        .timeout(const Duration(seconds: 15));
+    final response = await _scaleGet('/scale/plate/photo?step=$step', const Duration(seconds: 15));
     if (response.statusCode != 200) throw ApiException('No photo for this food yet.');
     final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     return base64Decode(body['image_base64'] as String);

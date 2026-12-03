@@ -667,6 +667,38 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                 ),
                 const SizedBox(height: 14),
 
+                if (controller.linkedScale != null) ...[
+                  SurfaceCard(
+                    child: Row(
+                      children: [
+                        Icon(MiqdarIcons.link, color: context.mq.ink),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.tr('Linked over the internet', 'مرتبط عبر الإنترنت'),
+                                style: MiqdarType.bodyStrong.copyWith(color: context.mq.ink),
+                              ),
+                              Text(
+                                s.tr('${controller.linkedScale!.name}. Works on any network.',
+                                    '${controller.linkedScale!.name}. يعمل على أي شبكة.'),
+                                style: MiqdarType.caption.copyWith(color: context.mq.inkMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => controller.unlinkScale(),
+                          child: Text(s.tr('Unlink', 'فك الارتباط')),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
                 if (!scale.online) ...[
                   SurfaceCard(
                     child: Column(
@@ -678,14 +710,23 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          s.tr(
-                            '1. Turn on the scale and wait about a minute.\n'
-                            '2. Tap the Miqdar icon on its screen.\n'
-                            '3. Keep this phone on the same Wi-Fi as the scale.',
-                            '1. شغّل الميزان وانتظر دقيقة تقريباً.\n'
-                            '2. اضغط أيقونة مقدار على شاشته.\n'
-                            '3. أبقِ هذا الهاتف على شبكة Wi-Fi نفسها.',
-                          ),
+                          controller.linkedScale != null
+                              ? s.tr(
+                                  '1. Turn on the scale and wait about a minute.\n'
+                                  '2. Make sure the scale is connected to the internet.\n'
+                                  '3. This phone can be on any network.',
+                                  '1. شغّل الميزان وانتظر دقيقة تقريباً.\n'
+                                  '2. تأكد من اتصال الميزان بالإنترنت.\n'
+                                  '3. يمكن لهذا الهاتف أن يكون على أي شبكة.',
+                                )
+                              : s.tr(
+                                  '1. Turn on the scale and wait about a minute.\n'
+                                  '2. Tap the Miqdar icon on its screen.\n'
+                                  '3. Keep this phone on the same Wi-Fi as the scale.',
+                                  '1. شغّل الميزان وانتظر دقيقة تقريباً.\n'
+                                  '2. اضغط أيقونة مقدار على شاشته.\n'
+                                  '3. أبقِ هذا الهاتف على شبكة Wi-Fi نفسها.',
+                                ),
                           style: const TextStyle(height: 1.6),
                         ),
                         const SizedBox(height: 14),
