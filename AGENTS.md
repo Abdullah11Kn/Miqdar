@@ -56,7 +56,7 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 - **Gemini:** free plan. Flash models allow about 20 requests a day per model. On 2026-11-02 the main model was
   overloaded and the last fallback was out of quota.
 - **Next work (after the code review, all fixed):** every ticket from GitHub issue #1 (#2 to #13) is built. Still open because they need hardware: #4 and #5 (real scale), #10 and #13 (real iPhone).
-- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52. #46 done: tables, access rules, photo bucket and anonymous sign-in are live on the Supabase project "Miqdar"; a simulated scale `mac-sim` is registered, its login in the Mac's `.env`. Next is #47, the bridge. The real scale is not registered yet (`register_scale.py miqdar-1`, at #52). Paid Apple Developer Program enrolled. Expo date not yet known. Real Google and Apple login: about one more day; advised after the expo, since anonymous phones can be upgraded later.
+- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52. #46 done: tables, access rules, photo bucket and anonymous sign-in are live on the Supabase project "Miqdar"; a simulated scale `mac-sim` is registered, its login in the Mac's `.env`. #47 done: the bridge works on the simulated scale through Supabase (commands about 0.45 s round trip from this Mac to Singapore). Next is #48, the app side. The real scale is not registered yet (`register_scale.py miqdar-1`, at #52). Paid Apple Developer Program enrolled. Expo date not yet known. Real Google and Apple login: about one more day; advised after the expo, since anonymous phones can be upgraded later.
 - **Architecture review (2026-11-17):** eight candidates listed in the change log; none chosen or built yet. It also found two suspected faults, read from code and not confirmed by running: a plate's "estimate" label may be lost after a restart, and the Ramadan carb number disagrees between screen and warning.
 - **Agent skills setup:** done. See Agent skills below.
 - **Automatic food detection on Add Meal (2026-11-15):** each food of 20 g or more is weighed and photographed after 5 s at rest; Done names the whole meal. Tested only on a simulated scale with a fake Gemini.
@@ -76,6 +76,7 @@ Local tool files         Not on GitHub, ignored by git: the skills in .agents/sk
 README.md                 Project overview
 app.py                    Runs on the Pi: scale screen, REST API on :8080, capture
 hardware.py, scale.py     HX711 and camera drivers; calibration tool
+cloud_bridge.py           Lets a phone on any network use the scale through Supabase; started by start_scale_app.sh when .env has the scale's Supabase login
 scale_calibration.json    Calibration values, tracked in git
 start_all.sh              What boot and the Pi icons run: fullscreen scale; --tunnel adds the public address
 start_scale_app.sh        Start the scale app (--headless --mock simulates it on a Mac)
@@ -106,7 +107,7 @@ mobile/assets/fonts/thmanyah/  The text fonts. Not in git, by licence; install_t
   ui/                     Screens; ui/widgets/charts_and_gauges.dart for shared widgets
 mobile/test/              Unit tests
 mobile/integration_test/  scale_flow_test, mixed_plate_flow_test, scale_bar_capture_test and health_warning_flow_test (needs no scale): end-to-end flows on a simulator
-supabase/                 Supabase project "Miqdar" (issue #45): config.jsonc, migrations, register_scale.py (a scale's login, written to an env file), check_access.py (checks the access rules against the real project), supa.py (shared helpers, standard library only)
+supabase/                 Supabase project "Miqdar" (issue #45): config.jsonc, migrations, register_scale.py (a scale's login, written to an env file), check_access.py (checks the access rules against the real project), check_bridge.py (a pretend phone uses the simulated scale through Supabase), supa.py (shared helpers, standard library only)
 backend/                  Python service and tests (old path, /recommendations, goals)
 database/                 Food database, seeds and build scripts
 evaluation/               Benchmark tools and test_recognition.py. The 400-sample data is placeholder
@@ -129,6 +130,7 @@ PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests    # P
 ssh miqdar-pi                                             # the Pi (user foodscale, repo ~/Miqdar), over Wi-Fi
 npx --yes supabase@3.5.0 db push --remote --yes           # apply new migrations (needs SUPABASE_DB_PASSWORD exported from .env)
 .venv/bin/python supabase/check_access.py                 # check the scale-link access rules on the real project
+.venv/bin/python supabase/check_bridge.py                 # with ./start_scale_app.sh --headless --mock running: the bridge end to end
 ```
 
 Supabase: the CLI runs through `npx` (Homebrew refuses on this Mac). Before `config push`, run `config diff`:
@@ -240,6 +242,13 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 ## Change log
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
+
+### 2026-12-03: The cloud bridge on the scale (ticket #47)
+- Decided: Abdullah asked to start the bridge while Apple approves his membership, and asked whether the scale must share the phone's hotspot: no, it only needs internet. He also asked that the Gemini prompting and analysis stay at a good standard now that a backend is coming; the bridge does not touch Gemini (the phone still analyses), and #50 will move Gemini behind a server function with the prompts, model order, photo shrinking, low thinking and warm-up kept and tested.
+- Changed: `cloud_bridge.py` at the root. It signs in as the scale's Supabase user, checks the claim every 2 s, joins `scale:<id>:<session>` only while a phone holds the scale, sends `/scale/live` as "live" every 500 ms, answers "request" messages for the app's scale routes only (simulation routes only with `--mock`), moves every `image_base64` into the bucket (no-store, named by content hash) and answers with `image_path`, runs a repeated request id once, rejoins after a dropped connection, and deletes photos older than a day every hour. Standard library plus `websockets` (asyncio API, works with the Pi's apt `python3-websockets`, now in `install_pi_desktop.sh`). `start_scale_app.sh` starts it when `.env` has `MIQDAR_SCALE_ID`; it watches app.py's PID and stops with it; `MIQDAR_CLOUD=0` turns it off; log `/tmp/miqdar_bridge.log`. Message format at the top of `cloud_bridge.py`.
+- Tested: 19 new unit tests (`backend/tests/test_cloud_bridge.py`), 71 Python tests in all pass. `supabase/check_bridge.py` against the real project with the simulated scale and bridge on this Mac, all checks passed: live status every 478 ms; pretend food 466 ms and Zero 424 ms round trip; Capture 3.1 s with a photo path; photo download 277 KB in 1.05 s; phone B blocked from the photo; a non-app route refused; first live status 3.1 s after linking and 3.3 s after a takeover; the old phone gets nothing and is not answered; quiet after release. Started through `start_scale_app.sh --headless --mock`, and stopped when app.py stopped.
+- Not tested / risks: not on the Pi (Python 3.11 and Debian's older websockets are expected to work, unchecked). The ~0.45 s per command comes partly from the Singapore region; the real-scale test (#52) decides whether to move it. No pairing code is shown on the scale yet (#49); tests make it with the scale's login.
+- Next: #48, the app reaches the scale through Supabase.
 
 ### 2026-12-03: Sign in with Apple, through Supabase
 - Decided: Abdullah first asked for Google and Apple buttons that only show a message saying the app is on TestFlight and "for your data safety" requires signing in without them. That wording was declined as a false reason (the honesty rule). He then chose to build real Sign in with Apple now; the Google button stays, with an honest "coming with the App Store release" notice.

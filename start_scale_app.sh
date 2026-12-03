@@ -37,4 +37,20 @@ python_cmd="python3"
 if [[ -x .venv/bin/python ]]; then
   python_cmd=".venv/bin/python"
 fi
+# The cloud bridge lets a phone on any network use this scale, through Supabase (cloud_bridge.py).
+# It starts only when .env holds the scale's Supabase login (supabase/register_scale.py), and stops
+# with app.py: exec below keeps this PID, which the bridge watches. MIQDAR_CLOUD=0 turns it off.
+port=8080
+prev=""
+for arg in "$@"; do
+  [[ "$prev" == "--port" ]] && port="$arg"
+  [[ "$arg" == "--mock" ]] && export MIQDAR_BRIDGE_ALLOW_SIMULATION=1
+  prev="$arg"
+done
+if [[ -n "${MIQDAR_SCALE_ID:-}" && "${MIQDAR_CLOUD:-1}" != "0" && -f cloud_bridge.py ]]; then
+  pkill -f "[c]loud_bridge.py --port $port" 2>/dev/null || true
+  "$python_cmd" cloud_bridge.py --port "$port" --parent-pid $$ >>/tmp/miqdar_bridge.log 2>&1 &
+  echo "[*] Cloud bridge on: phones can link from any network (log: /tmp/miqdar_bridge.log)"
+fi
+
 exec "$python_cmd" app.py "$@"

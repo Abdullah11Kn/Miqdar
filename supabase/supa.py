@@ -81,3 +81,8 @@ def sign_in_with_password(apikey: str, email: str, password: str) -> dict:
 
 def rpc(apikey: str, token: str, name: str, args: dict | None = None) -> object:
     return request("POST", f"/rest/v1/rpc/{name}", apikey=apikey, token=token, body=args or {})
+
+
+def refresh_session(apikey: str, refresh_token: str) -> dict:
+    return request("POST", "/auth/v1/token?grant_type=refresh_token", apikey=apikey,
+                   body={"refresh_token": refresh_token})  # type: ignore[return-value]

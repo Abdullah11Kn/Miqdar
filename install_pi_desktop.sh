@@ -13,7 +13,7 @@ chmod +x start_all.sh start_scale_app.sh start_cloudflare_tunnel.sh install_pi_d
 echo "[1/4] System packages"
 if command -v apt-get >/dev/null 2>&1; then
   missing=()
-  for pkg in python3-lgpio python3-picamera2 python3-pil python3-tk python3-venv curl; do
+  for pkg in python3-lgpio python3-picamera2 python3-pil python3-tk python3-venv python3-websockets curl; do
     dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
   done
   if [[ ${#missing[@]} -gt 0 ]]; then
