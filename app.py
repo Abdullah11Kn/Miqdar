@@ -94,6 +94,12 @@ try:
 except ImportError:
     HAS_PIL = False
 
+try:  # draws the QR for linking a phone over the internet (python3-qrcode on the Pi)
+    import qrcode
+    HAS_QR = True
+except ImportError:
+    HAS_QR = False
+
 # Import backend modules if present
 try:
     from miqdar_backend.alert_engine import evaluate_alerts
@@ -238,6 +244,11 @@ class ScaleHardwareAdapter:
         # Plates live in memory, so the app uses this to tell a restart from a cancel.
         self.boot_id = uuid.uuid4().hex
         self._plate_counter = 0
+        # Linking a phone over the internet: cloud_bridge.py reports the QR code here every 2 s,
+        # and the touchscreen's Release Phone is handed back to it in the answer.
+        self.cloud: Optional[Dict[str, Any]] = None
+        self.cloud_at = 0.0
+        self.cloud_release = False
 
         PHOTOS_DIR.mkdir(exist_ok=True)
         self._detect_hardware()
@@ -587,6 +598,18 @@ class ScaleHardwareAdapter:
     @property
     def plate_is_open(self) -> bool:
         return self.plate is not None and self.plate["state"] == "open"
+
+    def record_cloud_state(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+        """The bridge's report: the scale id, the current pairing code and its link, and whether a
+        phone is linked. Answers whether Release Phone was tapped since the last report."""
+        self.cloud = {k: payload.get(k) for k in ("scale_id", "code", "url", "linked")}
+        self.cloud_at = time.time()
+        release, self.cloud_release = self.cloud_release, False
+        return {"release": release}
+
+    def cloud_status(self) -> Optional[Dict[str, Any]]:
+        """The bridge's last report, or None when it has not reported for 10 s (not running or offline)."""
+        return self.cloud if self.cloud and time.time() - self.cloud_at < 10 else None
 
     def plate_summary(self) -> Optional[Dict[str, Any]]:
         """The plate without its photos, so the live poll stays small."""
@@ -950,6 +973,12 @@ class MiqdarScaleApiHandler(BaseHTTPRequestHandler):
         if not self.require_authorization():
             return
 
+        # Local only (the cloud bridge never passes it on): what the Link a Phone screen shows,
+        # for a scale without a screen, such as the simulated one in tests.
+        if parsed.path == "/scale/cloud/state":
+            self.send_json(200, {"cloud": self.scale_hw.cloud_status()})
+            return
+
         if parsed.path == "/scale/capture/latest":
             event = self.scale_hw.latest_capture_event
             if event:
@@ -1036,6 +1065,11 @@ class MiqdarScaleApiHandler(BaseHTTPRequestHandler):
 
             if parsed.path == "/scale/capture/result":
                 self.send_json(200, {"accepted": self.scale_hw.record_analysis(payload)})
+                return
+
+            # Local only: the cloud bridge reports the QR code (phones cannot reach this through it)
+            if parsed.path == "/scale/cloud/state":
+                self.send_json(200, self.scale_hw.record_cloud_state(payload))
                 return
 
             if parsed.path == "/scale/capture/outcome":
@@ -1221,6 +1255,23 @@ def _wrap(text: str, width: int) -> List[str]:
     return lines
 
 
+_QR_CACHE: Dict[str, Optional[List[List[bool]]]] = {}
+
+
+def qr_matrix(data: str) -> Optional[List[List[bool]]]:
+    """The QR's modules for data, or None without the qrcode package."""
+    if data not in _QR_CACHE:
+        matrix = None
+        if HAS_QR:
+            qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, border=0)
+            qr.add_data(data)
+            qr.make(fit=True)
+            matrix = qr.get_matrix()
+        _QR_CACHE.clear()
+        _QR_CACHE[data] = matrix
+    return _QR_CACHE[data]
+
+
 def draw_screen(p: Any, s: Dict[str, Any]) -> List[Tuple[int, int, int, int, str]]:
     """Draws one 640x480 screen with painter p. Returns the touch buttons as (x0, y0, x1, y1, action).
 
@@ -1303,7 +1354,11 @@ def draw_screen(p: Any, s: Dict[str, Any]) -> List[Tuple[int, int, int, int, str
                 button(x, x + 112, f"{g} g", f"sim:{g}", "secondary", 17, 282, 330)
         else:
             text(W // 2, 278, s.get("hint", "Zero the empty plate, then add food"), 18, C_MUTED)
-        if s.get("address"):
+        cloud = s.get("cloud")
+        if cloud:
+            label = "Phone linked" if cloud.get("linked") else "Link a Phone"
+            button(W // 2 - 110, W // 2 + 110, label, "link", "secondary", 15, 336, 376)
+        elif s.get("address"):
             text(W // 2, 360, str(s["address"]), 14, C_MUTED)
         if s.get("plate"):
             button(M, 140, "Undo", "plate_undo")
@@ -1382,6 +1437,46 @@ def draw_screen(p: Any, s: Dict[str, Any]) -> List[Tuple[int, int, int, int, str
         button(M, 232, "Done", "done", size=22)
         button(244, W - M, "Try Again", "capture", "main", 24)
 
+    elif screen == "link":
+        cloud = s.get("cloud") or {}
+        linked = bool(cloud.get("linked"))
+        matrix = qr_matrix(str(cloud.get("url", ""))) if cloud.get("url") else None
+        # The QR: dark modules on a white card with a quiet zone, as phone cameras expect. It stays
+        # while a phone is linked, because the next phone takes over by scanning it.
+        size, top, left = 248, 74, M
+        p.round(left, top, left + size, top + size, 16, C_INK)
+        if matrix:
+            n = len(matrix)
+            cell = (size - 32) // n
+            start_x = left + (size - cell * n) // 2
+            start_y = top + (size - cell * n) // 2
+            for r, row in enumerate(matrix):
+                for c, dark in enumerate(row):
+                    if dark:
+                        x, y = start_x + c * cell, start_y + r * cell
+                        p.rect(x, y, x + cell - 1, y + cell - 1, C_BG)
+        else:
+            text(left + size // 2, top + size // 2, "Type the code", 20, C_BG, bold=True)
+        x = left + size + 24
+        if linked:
+            p.round(x, 82, x + 12, 94, 6, C_PRIMARY)
+            text(x + 22, 88, "A phone is linked", 24, C_INK, "w", bold=True, family=DISPLAY_FONT)
+            lines = ["It works from any network.", "To use another phone,", "scan this code with it:", "the new phone takes over."]
+        else:
+            text(x, 88, "Link your phone", 26, C_INK, "w", bold=True, family=DISPLAY_FONT)
+            lines = ["1. Open Miqdar on your phone", "2. Tap \"Scale not connected\"", "3. Link a Scale, then scan",
+                     "Works from any network."]
+        for i, line in enumerate(lines):
+            text(x, 136 + i * 30, line, 17, C_MUTED if (i == 3 and not linked) else C_INK, "w")
+        text(x, 270, "Or type", 14, C_MUTED, "w")
+        code = str(cloud.get("code", ""))
+        text(x, 294, f"{cloud.get('scale_id', '')}  {code[:5]} {code[5:]}", 19, C_INK, "w", bold=True)
+        if linked:
+            button(M, 232, "Back", "done", size=22)
+            button(244, W - M, "Release Phone", "release_phone", "danger", 22)
+        else:
+            button(M, W - M, "Back", "done", "main", 22)
+
     elif screen == "exit_confirm":
         title(120, "Close the scale?", 36)
         text(W // 2, 180, "This closes the scale screen and the phone", 19, C_MUTED)
@@ -1436,6 +1531,7 @@ class ScaleTouchscreenApp:
       result    -> food name, calories, carbs / protein / fat / sugar, Review on Phone and Save to Diary
       saved     -> the phone confirmed the save
       error     -> short message, Done and Try Again
+      link      -> the QR a phone scans to link from any network, or Release Phone while one is linked
     """
 
     def __init__(self, hardware: ScaleHardwareAdapter, db_path: Path, port: int,
@@ -1566,6 +1662,9 @@ class ScaleTouchscreenApp:
 
     def _tick(self) -> None:
         self.state["plate"] = self.hw.plate_summary()
+        self.state["cloud"] = self.hw.cloud_status()
+        if self.state["screen"] == "link" and not self.state["cloud"]:
+            self.state.update(screen="weigh")       # the bridge stopped reporting: nothing to show
         self._follow_capture()
         if self._ticks % 20 == 0:
             self._refresh_address()
@@ -1606,6 +1705,11 @@ class ScaleTouchscreenApp:
                 elif action == "confirm_exit":
                     self.exit_app()
                     return
+                elif action == "link":
+                    self.state.update(screen="link")
+                elif action == "release_phone":
+                    self.hw.cloud_release = True            # the bridge picks it up within 2 s
+                    self.state.update(screen="weigh")
                 elif action.startswith("plate_"):
                     self.on_plate_button(action)
                 elif action.startswith("sim:"):

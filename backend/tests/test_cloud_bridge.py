@@ -207,5 +207,37 @@ class BridgeTest(unittest.TestCase):
         self.assertEqual(self.transport.sent[-1][2], {"status": 503, "body": {"error": "SCALE_APP_NOT_RUNNING"}})
 
 
+class PairCodesTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.t = 1000.0
+        self.made = 0
+
+        def make() -> str:
+            self.made += 1
+            return f"code{self.made}"
+        self.codes = cb.PairCodes(make, now=lambda: self.t)
+
+    def test_one_code_is_kept_while_it_is_valid(self) -> None:
+        self.assertEqual(self.codes.current(None), "code1")
+        self.t += 300
+        self.assertEqual(self.codes.current(None), "code1")
+
+    def test_a_new_code_before_the_old_one_expires(self) -> None:
+        self.codes.current(None)
+        self.t += 600 - 60
+        self.assertEqual(self.codes.current(None), "code2")
+
+    def test_a_claim_uses_the_code_up_so_a_new_one_is_made(self) -> None:
+        self.codes.current(None)
+        self.assertEqual(self.codes.current("s1"), "code2")
+        self.assertEqual(self.codes.current("s1"), "code2")
+        self.assertEqual(self.codes.current("s2"), "code3")   # another phone took over
+        self.assertEqual(self.codes.current(None), "code4")   # released
+
+    def test_link_url(self) -> None:
+        self.assertEqual(cb.link_url("miqdar-1", "abc"), "miqdar://link?scale=miqdar-1&code=abc")
+        self.assertFalse(cb.route_allowed("POST", "/scale/cloud/state"))  # phones can never set the QR
+
+
 if __name__ == "__main__":
     unittest.main()

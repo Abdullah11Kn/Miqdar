@@ -6,6 +6,10 @@ import 'app_controller.dart';
 import 'theme.dart';
 import 'ui/screens.dart';
 
+/// The app's navigator and messenger, for things that arrive from outside a screen (a miqdar:// link).
+final miqdarNavigatorKey = GlobalKey<NavigatorState>();
+final miqdarMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
 class MiqdarScope extends InheritedNotifier<MiqdarController> {
   const MiqdarScope({
     super.key,
@@ -33,6 +37,8 @@ class MiqdarApp extends StatelessWidget {
             final isAr = controller.isAr;
             final isDark = controller.isDark;
             return MaterialApp(
+              navigatorKey: miqdarNavigatorKey,
+              scaffoldMessengerKey: miqdarMessengerKey,
               title: isAr ? 'مقدار • Miqdar' : 'Miqdar • مقدار',
               debugShowCheckedModeBanner: false,
               locale: controller.locale,

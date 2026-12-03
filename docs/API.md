@@ -105,6 +105,22 @@ capture waits.
 Simulation only; returns 404 on a real scale. `{"weight_g": 240, "sample": "jareesh"}` puts food on the simulated plate.
 Samples: `kabsa`, `shawarma`, `jareesh`, `pizza`, `burger`.
 
+## Over the internet (issue #45)
+
+A phone on any network reaches these same routes through Supabase: `cloud_bridge.py` on the scale
+passes each request to this API and sends the answer back, for the routes above only (the
+simulation routes only with `--mock`). Photos travel as an `image_path` in a private bucket and the
+app puts them back as `image_base64`, so the answers the app sees are the ones described here. The
+message format is at the top of `cloud_bridge.py`.
+
+### `POST /scale/cloud/state` and `GET /scale/cloud/state` (local only)
+
+The bridge reports every 2 s: `{"scale_id", "code", "url", "linked"}`, where `url` is the
+`miqdar://link?scale=<id>&code=<code>` the touchscreen draws as a QR. The answer,
+`{"release": true|false}`, says whether Release Phone was tapped on the touchscreen. `GET` returns
+`{"cloud": <the last report, or null after 10 s without one>}`, for tests on a scale without a
+screen. The bridge never passes either route on, so a phone cannot read or set the code.
+
 ## Database routes
 
 These use the Pi's food database. The default scale flow does not need them; the app uses `/recommendations`, and

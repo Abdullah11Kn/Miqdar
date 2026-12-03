@@ -10,6 +10,7 @@ import '../theme.dart';
 import 'screens.dart';
 import 'diabetes_widgets.dart';
 import 'widgets/charts_and_gauges.dart';
+import 'link_scale_screen.dart';
 import 'showcase_screen.dart';
 
 /// Server text may be English only, so Arabic screens show it only when it is translated.
@@ -596,6 +597,18 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
     if (mounted) setState(() => checking = false);
   }
 
+  Future<void> _openLink(MiqdarController controller, S s) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const LinkScaleScreen()),
+    );
+    if (name == null) return;
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(s.tr('Linked to $name', 'تم الربط مع $name')),
+    ));
+  }
+
   Future<void> _zero(MiqdarController controller, S s) async {
     final messenger = ScaffoldMessenger.of(context);
     final ok = await controller.tareScale();
@@ -740,6 +753,21 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen> {
                               : const Icon(MiqdarIcons.refresh),
                           label: Text(s.tr('Try Again', 'حاول مجدداً')),
                         ),
+                        if (controller.linkedScale == null && controller.scaleCloud.available) ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _openLink(controller, s),
+                            icon: const Icon(MiqdarIcons.link),
+                            label: Text(s.tr('Link a Scale', 'ربط ميزان')),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            s.tr('Scan the code on the scale. Then this phone works with it from any network.',
+                                'امسح الرمز على الميزان، فيعمل هذا الهاتف معه من أي شبكة.'),
+                            textAlign: TextAlign.center,
+                            style: MiqdarType.caption.copyWith(color: context.mq.inkMuted),
+                          ),
+                        ],
                       ],
                     ),
                   ),

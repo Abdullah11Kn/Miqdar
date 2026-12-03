@@ -359,3 +359,30 @@ class CloudScaleLink {
     await _channel.close();
   }
 }
+
+/// What the QR on the scale's touchscreen holds: `miqdar://link?scale=<id>&code=<code>`. The same
+/// two values can be typed by hand when the camera cannot be used.
+class ScaleLinkCode {
+  const ScaleLinkCode(this.scaleId, this.code);
+
+  final String scaleId;
+  final String code;
+
+  static final _scaleId = RegExp(r'^[a-z0-9-]{3,40}$');
+  static final _code = RegExp(r'^[0-9a-f]{6,32}$');
+
+  /// The QR's text, or null if it is not a Miqdar scale's code.
+  static ScaleLinkCode? parse(String raw) {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null || uri.scheme != 'miqdar' || uri.host != 'link') return null;
+    return typed(uri.queryParameters['scale'] ?? '', uri.queryParameters['code'] ?? '');
+  }
+
+  /// Values typed from the touchscreen, which shows the code in two groups; null if malformed.
+  static ScaleLinkCode? typed(String scaleId, String code) {
+    final id = scaleId.trim().toLowerCase();
+    final clean = code.replaceAll(RegExp(r'\s'), '').toLowerCase();
+    if (!_scaleId.hasMatch(id) || !_code.hasMatch(clean)) return null;
+    return ScaleLinkCode(id, clean);
+  }
+}

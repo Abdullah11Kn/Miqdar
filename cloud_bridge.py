@@ -174,6 +174,36 @@ class RequestHandler:
 
 
 # ------------------------------------------------------------------------------------------------
+# Pairing codes for the QR on the touchscreen
+# ------------------------------------------------------------------------------------------------
+class PairCodes:
+    """Keeps a usable code for the QR at all times. A code works once for 10 minutes, so a new one
+    is made when it is close to expiring, and whenever a claim starts (that claim used it up)."""
+
+    LIFETIME_S = 600
+    RENEW_BEFORE_S = 90
+
+    def __init__(self, make: Callable[[], str], now: Callable[[], float] = time.time) -> None:
+        self.make = make
+        self.now = now
+        self.code: Optional[str] = None
+        self._valid_until = 0.0
+        self._made_for: Optional[str] = "never"
+
+    def current(self, session: Optional[str]) -> str:
+        if self.code is None or self.now() > self._valid_until - self.RENEW_BEFORE_S or session != self._made_for:
+            self.code = self.make()
+            self._valid_until = self.now() + self.LIFETIME_S
+            self._made_for = session
+        return self.code
+
+
+def link_url(scale_id: str, code: str) -> str:
+    """What the QR holds. The app's scanner reads it, and so does the iPhone Camera app."""
+    return f"miqdar://link?scale={scale_id}&code={code}"
+
+
+# ------------------------------------------------------------------------------------------------
 # The bridge: follows the claim, joins its channel, sends live status, answers requests
 # ------------------------------------------------------------------------------------------------
 class Transport(Protocol):
@@ -368,6 +398,8 @@ class Realtime:
                             self._dispatch(json.loads(raw))
                     finally:
                         heartbeat.cancel()
+                    # Supabase closes a quiet connection now and then; reconnecting at once is normal.
+                    log("Supabase closed the connection; reconnecting")
             except asyncio.CancelledError:
                 raise
             except Exception as exc:  # noqa: BLE001 - any network failure: wait and reconnect
@@ -493,6 +525,9 @@ async def run(port: int, parent_pid: Optional[int]) -> None:
     bridge = Bridge(scale_id, realtime, handler, local.live, photos)
     realtime.on_message = bridge.on_message
 
+    codes = PairCodes(lambda: supa.rpc(key, session.access_token, "scale_new_pair_code",
+                                       {"p_scale_id": scale_id})[0]["code"])  # type: ignore[index]
+
     async def follow_claim() -> None:
         while True:
             try:
@@ -500,7 +535,22 @@ async def run(port: int, parent_pid: Optional[int]) -> None:
                     await realtime.new_token()
                 rows = await asyncio.to_thread(
                     supa.rpc, key, session.access_token, "scale_current_claim", {"p_scale_id": scale_id})
-                await bridge.set_claim(rows[0]["session"] if rows else None)  # type: ignore[index]
+                holder = rows[0]["session"] if rows else None  # type: ignore[index]
+                await bridge.set_claim(holder)
+                code = await asyncio.to_thread(codes.current, holder)
+                # The touchscreen draws the QR from this; its answer says if someone tapped Release Phone.
+                try:
+                    _, reply = await asyncio.to_thread(local.call, "POST", "/scale/cloud/state", {
+                        "scale_id": scale_id, "code": code, "url": link_url(scale_id, code),
+                        "linked": holder is not None,
+                    }, 5)
+                except ScaleUnreachable:
+                    reply = {}
+                if isinstance(reply, dict) and reply.get("release") and holder:
+                    await asyncio.to_thread(supa.rpc, key, session.access_token, "scale_release",
+                                            {"p_scale_id": scale_id})
+                    log("released the phone from the touchscreen")
+                    await bridge.set_claim(None)
             except Exception as exc:  # noqa: BLE001 - offline for a moment: keep the last state
                 log(f"claim check failed ({str(exc)[:80]})")
             await asyncio.sleep(CLAIM_POLL_S)
