@@ -56,7 +56,7 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 - **Gemini:** free plan. Flash models allow about 20 requests a day per model. On 2026-11-02 the main model was
   overloaded and the last fallback was out of quota.
 - **Next work (after the code review, all fixed):** every ticket from GitHub issue #1 (#2 to #13) is built. Still open because they need hardware: #4 and #5 (real scale), #10 and #13 (real iPhone).
-- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52; nothing built yet. Supabase project "Miqdar" exists; paid Apple Developer Program enrolled. Expo date not yet known.
+- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52. #46 done: tables, access rules, photo bucket and anonymous sign-in are live on the Supabase project "Miqdar"; a simulated scale `mac-sim` is registered, its login in the Mac's `.env`. Next is #47, the bridge. The real scale is not registered yet (`register_scale.py miqdar-1`, at #52). Paid Apple Developer Program enrolled. Expo date not yet known. Real Google and Apple login: about one more day; advised after the expo, since anonymous phones can be upgraded later.
 - **Architecture review (2026-11-17):** eight candidates listed in the change log; none chosen or built yet. It also found two suspected faults, read from code and not confirmed by running: a plate's "estimate" label may be lost after a restart, and the Ramadan carb number disagrees between screen and warning.
 - **Agent skills setup:** done. See Agent skills below.
 - **Automatic food detection on Add Meal (2026-11-15):** each food of 20 g or more is weighed and photographed after 5 s at rest; Done names the whole meal. Tested only on a simulated scale with a fake Gemini.
@@ -106,6 +106,7 @@ mobile/assets/fonts/thmanyah/  The text fonts. Not in git, by licence; install_t
   ui/                     Screens; ui/widgets/charts_and_gauges.dart for shared widgets
 mobile/test/              Unit tests
 mobile/integration_test/  scale_flow_test, mixed_plate_flow_test, scale_bar_capture_test and health_warning_flow_test (needs no scale): end-to-end flows on a simulator
+supabase/                 Supabase project "Miqdar" (issue #45): config.jsonc, migrations, register_scale.py (a scale's login, written to an env file), check_access.py (checks the access rules against the real project), supa.py (shared helpers, standard library only)
 backend/                  Python service and tests (old path, /recommendations, goals)
 database/                 Food database, seeds and build scripts
 evaluation/               Benchmark tools and test_recognition.py. The 400-sample data is placeholder
@@ -126,7 +127,12 @@ to each other.
 cd mobile && flutter analyze && flutter test              # app checks
 PYTHONPATH=backend .venv/bin/python -m unittest discover -s backend/tests    # Python tests
 ssh miqdar-pi                                             # the Pi (user foodscale, repo ~/Miqdar), over Wi-Fi
+npx --yes supabase@3.5.0 db push --remote --yes           # apply new migrations (needs SUPABASE_DB_PASSWORD exported from .env)
+.venv/bin/python supabase/check_access.py                 # check the scale-link access rules on the real project
 ```
+
+Supabase: the CLI runs through `npx` (Homebrew refuses on this Mac). Before `config push`, run `config diff`:
+`config.jsonc` is matched to the hosted settings, and a careless push would turn off email confirmations and 2FA.
 
 On the Pi after new code: `git pull origin feature/scale-live-flow && ./install_pi_desktop.sh`.
 
@@ -232,6 +238,14 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 ## Change log
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
+
+### 2026-12-03: Supabase tables, access rules and anonymous sign-in (ticket #46)
+- Decided: Abdullah asked mid-task whether real Google and Apple login would delay the plan. Answer: about one day (Apple requires Sign in with Apple when Google login is offered, and in-app account deletion); advised after the expo, because the diary stays on the phone and anonymous phones can be upgraded to real accounts later. He has not decided.
+- Changed: `supabase/` with config and two migrations, applied to the project. Tables `scales` and `scale_claims`, reached only through functions: the scale makes a single-use 10-minute QR code; a phone claims with it; a newer claim takes over. Each claim gets a new random session, and the Realtime channel is `scale:<id>:<session>`, because Realtime checks access only at join: a phone that lost the scale is left on a dead channel. Private bucket `scale-photos/<id>/<session>/`, written by the scale, read by the holder. Anonymous sign-in on, 300 an hour per address. `register_scale.py` registered `mac-sim`; its login is in the Mac's `.env`.
+- Careful: new Supabase projects grant no table rights, not even to the admin role (second migration). Storage caches a phone's download for an hour by default, so a phone that lost the scale could re-download a photo it already had: the bridge must upload with `cache-control: no-store`. `config.jsonc` was matched to the hosted settings before pushing; see Commands.
+- Tested: `check_access.py` against the real project, three runs, all checks passed: codes, single use, takeover, channel joins and refusals, a message from phone to scale, photo access before and after takeover, release. On the very first run, the holder's first channel join was refused once, not reproduced in 3 later runs or 3 retries: probably Realtime's cold start; joins must retry.
+- Not tested / risks: no bridge or app code yet. No limit on how fast a phone may try codes (10 hex characters, valid 10 minutes, so guessing is impractical). Old photos are not cleaned yet; the bridge (#47) does it.
+- Next: #47, the bridge.
 
 ### 2026-12-03: Plan for the scale over the internet, Supabase and TestFlight (no code changed)
 - Decided: Abdullah wants visitors at an expo to install the app from TestFlight, link their own phone to the scale and use it from any network, with no shared hotspot. He asked first whether a Supabase backend fits in 1 to 1.5 days; the answer was about 3 days of building plus Apple's waiting time, with the diary staying on the phone and no real accounts (anonymous sign-in). He enrolled in the paid Apple Developer Program (Individual) and created the Supabase project "Miqdar" (region ap-southeast-1, Singapore). The scale is not with him now, so everything is built and tested on the simulated scale first.
