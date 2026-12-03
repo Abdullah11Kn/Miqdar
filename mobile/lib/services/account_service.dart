@@ -76,6 +76,10 @@ class SupabaseAccountService implements AccountService {
   static const _url = String.fromEnvironment('SUPABASE_URL');
   static const _key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// The project's address and public key, as built into the app.
+  static String get projectUrl => _url;
+  static String get publishableKey => _key;
+
   /// Connects to Supabase when the build carries its address and public key; otherwise, or if
   /// that fails, accounts are simply unavailable and the app works as before.
   static Future<AccountService> start() async {

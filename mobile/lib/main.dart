@@ -6,13 +6,18 @@ import 'data/local_database.dart';
 import 'l10n/strings.dart';
 import 'services/account_service.dart';
 import 'services/cloud_scale.dart';
+import 'services/gemini_relay.dart';
 import 'showcase/showcase_host.dart';
 import 'ui/link_scale_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AccountService.shared = await SupabaseAccountService.start();
-  if (AccountService.shared is SupabaseAccountService) ScaleCloud.shared = SupabaseScaleCloud.start();
+  if (AccountService.shared is SupabaseAccountService) {
+    ScaleCloud.shared = SupabaseScaleCloud.start();
+    // Gemini through Miqdar's server, which holds the key: the app carries none.
+    GeminiRelay.shared = SupabaseGeminiRelay.start();
+  }
   final launcher = ShowcaseLauncher(LocalDatabase());
   final controller = await launcher.openAtLaunch();
   runApp(MiqdarRoot(launcher: launcher, initial: controller));

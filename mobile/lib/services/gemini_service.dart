@@ -8,10 +8,17 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 
 import 'fast_http.dart';
+import 'gemini_relay.dart';
 
 import '../data/food_catalog.dart';
 import '../models/nutrition.dart';
 import 'api_service.dart';
+
+/// A refusal from Miqdar's server (daily limit, no key): ends the request instead of trying other models.
+class _ServerRefusal implements Exception {
+  const _ServerRefusal(this.error);
+  final RecognitionException error;
+}
 
 /// One step of a mixed plate: the photo after a food went on, and the grams the scale measured for it.
 class PlatePhoto {
@@ -30,15 +37,18 @@ class PlatePhoto {
 /// The key's plan sets the limits: on the free tier, Flash models allow about 20 requests a
 /// day per model and Pro models none, so a Flash-Lite model comes first.
 ///
-/// The key is compiled into the app with --dart-define, which can be extracted from
-/// an installed build. That suits local testing only; a released app must call Gemini
-/// through a server that holds the key.
+/// Requests go through Miqdar's server ([GeminiRelay], a Supabase Edge Function holding the key) when
+/// the build has the Supabase settings, so the app carries no key. A key compiled in with
+/// --dart-define is only for builds without Supabase, such as tests: it can be extracted from an
+/// installed build, so a released build never has one.
 class GeminiNutritionService {
   GeminiNutritionService({
     this.apiKey = const String.fromEnvironment('GEMINI_API_KEY'),
     this.models = _defaultModels,
     http.Client? client,
-  }) : _client = client ?? FastHttp.client();
+    GeminiRelay? relay,
+  })  : _client = client ?? FastHttp.client(),
+        _relay = relay ?? GeminiRelay.shared;
 
   static const _defaultModels = [
     'gemini-3.1-flash-lite',
@@ -95,11 +105,15 @@ class GeminiNutritionService {
   final String apiKey;
   final List<String> models;
   final http.Client _client;
+  final GeminiRelay? _relay;
+
+  /// True when requests go through Miqdar's server rather than with a key in the app.
+  bool get throughServer => _relay != null;
 
   /// The note is shown to the user as written, so it follows the app's language.
   bool noteInArabic = false;
 
-  bool get configured => apiKey.trim().isNotEmpty;
+  bool get configured => _relay != null || apiKey.trim().isNotEmpty;
 
   DateTime? _warmedAt;
 
@@ -109,7 +123,10 @@ class GeminiNutritionService {
     final now = DateTime.now();
     if (!configured || (_warmedAt != null && now.difference(_warmedAt!) < const Duration(seconds: 60))) return;
     _warmedAt = now;
-    unawaited(FastHttp.warmUp(_client, Uri.parse(_endpoint).host));
+    final relay = _relay;
+    unawaited(relay != null
+        ? FastHttp.warmUpUrl(_client, relay.url)
+        : FastHttp.warmUp(_client, Uri.parse(_endpoint).host));
   }
 
   Future<RecognitionResult> analyze({
@@ -298,12 +315,28 @@ class GeminiNutritionService {
       final remaining = deadline.difference(DateTime.now());
       if (remaining < const Duration(seconds: 1)) break;
       final nothingElseToTry = queue.isEmpty && slowModels.isEmpty;
+      final request = withoutThinking.contains(model) ? _withoutThinking(payload) : payload;
+      final relay = _relay;
+      final Map<String, String> headers;
+      if (relay != null) {
+        try {
+          headers = await relay.headers();
+        } catch (_) {
+          throw const RecognitionException(
+            'AI_PROVIDER_UNAVAILABLE',
+            "Could not reach Miqdar's server. Check the internet connection and try again.",
+          );
+        }
+      } else {
+        headers = {'Content-Type': 'application/json', 'x-goog-api-key': apiKey};
+      }
       try {
         final response = await _client
             .post(
-              Uri.parse('$_endpoint/$model:generateContent'),
-              headers: {'Content-Type': 'application/json', 'x-goog-api-key': apiKey},
-              body: withoutThinking.contains(model) ? _withoutThinking(payload) : payload,
+              relay?.url ?? Uri.parse('$_endpoint/$model:generateContent'),
+              headers: headers,
+              // The server forwards "request" to Google for this model, with the key.
+              body: relay != null ? '{"model":${jsonEncode(model)},"request":$request}' : request,
             )
             .timeout(nothingElseToTry || remaining < perRequest ? remaining : perRequest);
         debugPrint('[Miqdar timing] $model answered ${response.statusCode} after '
@@ -316,6 +349,8 @@ class GeminiNutritionService {
           queue.insert(0, model);
           continue;
         }
+        final refusal = relay != null && response.statusCode != 200 ? _serverRefusal(response) : null;
+        if (refusal != null) throw _ServerRefusal(refusal);
         if (response.statusCode != 200) {
           lastError = RecognitionException(
             response.statusCode == 429 ? 'AI_QUOTA_EXCEEDED' : 'AI_PROVIDER_UNAVAILABLE',
@@ -329,6 +364,8 @@ class GeminiNutritionService {
           model,
           DateTime.now().difference(started).inMilliseconds,
         );
+      } on _ServerRefusal catch (refusal) {
+        throw refusal.error;
       } on RecognitionException catch (error) {
         if (error == lastError || (error.code != 'AI_PROVIDER_UNAVAILABLE' && error.code != 'AI_QUOTA_EXCEEDED')) {
           rethrow;
@@ -344,6 +381,26 @@ class GeminiNutritionService {
     }
     throw lastError ??
         const RecognitionException('AI_PROVIDER_UNAVAILABLE', 'Gemini did not answer in time.');
+  }
+
+  /// Miqdar's server answers in Google's error shape, with its own statuses (MIQDAR_*) for its own
+  /// refusals. These are not about one model, so trying the others would not help.
+  static RecognitionException? _serverRefusal(http.Response response) {
+    try {
+      final error = (jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>)['error'];
+      final status = (error as Map<String, dynamic>)['status'] as String? ?? '';
+      final message = error['message'] as String? ?? '';
+      return switch (status) {
+        'MIQDAR_DAILY_LIMIT' => RecognitionException('AI_QUOTA_EXCEEDED', message),
+        'MIQDAR_NO_KEY' => const RecognitionException('AI_KEY_MISSING', "Miqdar's server has no Gemini key yet."),
+        'MIQDAR_UNAUTHORIZED' => const RecognitionException(
+            'AI_PROVIDER_UNAVAILABLE', "Miqdar's server did not accept this phone's session. Try again."),
+        'MIQDAR_TOO_LARGE' => const RecognitionException('INVALID_IMAGE', 'The photos are too large to send.'),
+        _ => null,
+      };
+    } catch (_) {
+      return null;
+    }
   }
 
   Map<String, dynamic> _requestBody(Uint8List imageBytes, double weightG, String? hint, String? correction) {
@@ -763,7 +820,9 @@ class GeminiNutritionService {
   /// the macros (4 kcal/g protein and carbs, 9 kcal/g fat). The margin allows for fiber and
   /// alcohol.
   static bool _plausible(NutritionValues per100g) {
-    if (per100g.calories <= 0 || per100g.calories > 950) return false;
+    if (per100g.calories < 0 || per100g.calories > 950) return false;
+    // Water, black coffee, plain tea and diet drinks have no energy: fine, as long as nothing else does.
+    if (per100g.calories == 0) return per100g.protein + per100g.carbohydrates + per100g.fat < 1;
     if (per100g.protein + per100g.carbohydrates + per100g.fat > 105) return false;
     if (per100g.calories < 50) return true;
     final fromMacros = 4 * (per100g.protein + per100g.carbohydrates) + 9 * per100g.fat;

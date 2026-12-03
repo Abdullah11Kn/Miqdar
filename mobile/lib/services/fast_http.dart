@@ -35,13 +35,16 @@ class FastHttp {
   }
 
   /// Opens a connection to [host] now, so the next real request does not wait for one. No key is sent.
-  static Future<void> warmUp(http.Client client, String host) async {
+  static Future<void> warmUp(http.Client client, String host) => warmUpUrl(client, Uri.https(host, '/'));
+
+  /// The same for a full address: a GET to Miqdar's Gemini relay also wakes the server function.
+  static Future<void> warmUpUrl(http.Client client, Uri url) async {
     final clock = Stopwatch()..start();
     try {
-      await client.get(Uri.https(host, '/')).timeout(const Duration(seconds: 30));
-      debugPrint('[Miqdar timing] warm-up to $host took ${clock.elapsedMilliseconds} ms');
+      await client.get(url).timeout(const Duration(seconds: 30));
+      debugPrint('[Miqdar timing] warm-up to ${url.host} took ${clock.elapsedMilliseconds} ms');
     } catch (error) {
-      debugPrint('[Miqdar timing] warm-up to $host failed after ${clock.elapsedMilliseconds} ms: $error');
+      debugPrint('[Miqdar timing] warm-up to ${url.host} failed after ${clock.elapsedMilliseconds} ms: $error');
     }
   }
 }

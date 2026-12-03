@@ -901,8 +901,8 @@ class PrivacyAndDataScreen extends StatelessWidget {
                         icon: MiqdarIcons.autoAwesome,
                         title: s.tr('Google Gemini', 'Google Gemini'),
                         body: s.tr(
-                          'Each food photo you analyze is sent to Google, with its weight and any note or description you typed or said. Speaking a description may also go through Apple\'s speech service. On Gemini\'s free plan, Google may use what it receives to improve its products, so avoid including people or private items in the photo.',
-                          'تُرسل كل صورة طعام تحللها إلى Google مع وزنها وأي ملاحظة أو وصف كتبته أو نطقته. وقد يمر الوصف المنطوق أيضاً عبر خدمة النطق من Apple. في خطة Gemini المجانية قد تستخدم Google ما تتلقاه لتحسين منتجاتها، لذا تجنب ظهور أشخاص أو أشياء خاصة في الصورة.',
+                          'Each food photo you analyze is sent to Google, with its weight and any note or description you typed or said. It passes through Miqdar\'s server, run on Supabase, which keeps no photo and counts only how many analyses each phone asks for each day, to keep within limits. Speaking a description may also go through Apple\'s speech service. On Gemini\'s free plan, Google may use what it receives to improve its products, so avoid including people or private items in the photo.',
+                          'تُرسل كل صورة طعام تحللها إلى Google مع وزنها وأي ملاحظة أو وصف كتبته أو نطقته. وتمر عبر خادم مقدار، المشغَّل على Supabase، الذي لا يحتفظ بأي صورة ويعدّ فقط عدد التحليلات التي يطلبها كل هاتف يومياً للبقاء ضمن الحدود. وقد يمر الوصف المنطوق أيضاً عبر خدمة النطق من Apple. في خطة Gemini المجانية قد تستخدم Google ما تتلقاه لتحسين منتجاتها، لذا تجنب ظهور أشخاص أو أشياء خاصة في الصورة.',
                         ),
                       ),
                       _PrivacyRow(

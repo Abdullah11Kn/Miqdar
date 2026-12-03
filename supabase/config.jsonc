@@ -449,6 +449,11 @@
     }
   },
 
+  // The gemini relay checks the session itself (it accepts the project's signing keys or asks Auth).
+  "functions": {
+    "gemini": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

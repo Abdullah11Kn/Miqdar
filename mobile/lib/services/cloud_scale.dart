@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'supabase_session.dart';
+
 /// Reaching the scale from any network, through Supabase (issue #45, #48).
 ///
 /// The phone claims a scale with the code from its QR (one phone at a time) and gets a session.
@@ -109,9 +111,8 @@ class SupabaseScaleCloud implements ScaleCloud {
   /// A phone needs a session to claim a scale: the Apple account if signed in, otherwise an
   /// anonymous one, made only when the person actually links a scale.
   Future<void> _ensureSession() async {
-    if (_client.auth.currentSession != null) return;
     try {
-      await _client.auth.signInAnonymously().timeout(const Duration(seconds: 15));
+      await ensureSupabaseSession(_client);
     } on AuthException catch (e) {
       throw ScaleCloudException('failed', e.message);
     } catch (e) {
