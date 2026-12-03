@@ -39,7 +39,7 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 
 ## Current state
 
-*Update this section whenever it stops being true. Last updated 2026-11-15.*
+*Update this section whenever it stops being true. Last updated 2026-12-04.*
 
 - **Branch:** `feature/scale-live-flow` holds all current work, and the Pi is on it. `main` is well behind and
   `origin/usb` is an older copy. Do not merge to `main` until Abdullah says so.
@@ -50,13 +50,13 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 - **Still not verified on the real scale:**
   1. Formal accuracy and timing tests, and mixed plates on real food. These are the most important next tests.
   2. Starting at boot: on the 2026-11-05 00:04 boot the scale was not running 8 minutes later, cause unknown. The same autostart mechanism ran a test entry correctly. `start_all.sh` now logs to `/tmp/miqdar_start.log`. Power-cycle it and read that log; rebooting over SSH needs a password.
-- **Pi:** tunnel off by default; not running at the 2026-11-15 check. On the hotspot the Pi was at 172.20.10.3. The scale's Wi-Fi address works.
+- **Pi:** tunnel off by default. On 2026-12-04 it was on the hotspot at `foodscale.local`, updated to 32635d3 by `./put_scale_online.sh`, and online through Supabase as `miqdar-1` (real mode, sensor ok); the touchscreen shows Link a Phone. Its `sudo` needs a password, so that script installs `websockets` (17.4) and `qrcode` into its `.venv` with pip, not apt.
 - **Pi code:** at e527701 (2026-11-15; the scale's own code is unchanged since 2b97f38, which is what the running scale loaded), with Thmanyah installed. Its calibration is the 2026-11-10 one, the same in git. His iPhone and his simulator have the e527701 build; the simulator app is kept closed so only one phone watches the scale. `git pull` works there again since the history rewrite. The earlier calibration is backed up in `~/miqdar-backup/` on the Pi.
 - **USB-C networking:** Abdullah remembers it working. On 2026-11-04 the Mac got no reply at 192.168.7.1 and no address from the Pi, even though the Pi's `miqdar-usb` connection reads as active. Use the `iphone A` hotspot, which works.
 - **Gemini:** free plan. Flash models allow about 20 requests a day per model. On 2026-11-02 the main model was
   overloaded and the last fallback was out of quota.
 - **Next work (after the code review, all fixed):** every ticket from GitHub issue #1 (#2 to #13) is built. Still open because they need hardware: #4 and #5 (real scale), #10 and #13 (real iPhone).
-- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52. #46 done: tables, access rules, photo bucket and anonymous sign-in are live on the Supabase project "Miqdar"; a simulated scale `mac-sim` is registered, its login in the Mac's `.env`. #47 done: the bridge works on the simulated scale through Supabase (commands about 0.45 s round trip from this Mac to Singapore). #48 and #49 done: a phone links by scanning the QR on the touchscreen's Link a Phone screen (or typing its code) from the scale bar's Tap to connect > Link a Scale, then uses the scale from any network. #50 built, waiting on Abdullah to run `./supabase/deploy_gemini.sh` (stores the key on the server and deploys; the CLI needs his confirmation), then one real request. The real scale is not registered yet (`register_scale.py miqdar-1`, at #52). Paid Apple Developer Program enrolled. Expo date not yet known. Real Google and Apple login: about one more day; advised after the expo, since anonymous phones can be upgraded later.
+- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52. #46 done: tables, access rules, photo bucket and anonymous sign-in are live on the Supabase project "Miqdar"; a simulated scale `mac-sim` is registered, its login in the Mac's `.env`. #47 done: the bridge works on the simulated scale through Supabase (commands about 0.45 s round trip from this Mac to Singapore). #48 and #49 done: a phone links by scanning the QR on the touchscreen's Link a Phone screen (or typing its code) from the scale bar's Tap to connect > Link a Scale, then uses the scale from any network. #50 built, waiting on Abdullah to run `./supabase/deploy_gemini.sh` (stores the key on the server and deploys; the CLI needs his confirmation), then one real request. #50 deployed; one real analysis through it still waits for Abdullah's OK on the free quota. #52: the real scale `miqdar-1` is registered (its login in `supabase/scale_miqdar-1.env` on the Mac, `scale_cloud.env` on the Pi) and online; no phone has linked to it yet. #51: `./release_testflight.sh` and `docs/TESTFLIGHT.md` are ready; Xcode still has only the free Personal Team on 2026-12-04, so nothing is uploaded. Paid Apple Developer Program enrolled, not yet active in Xcode. Expo date not yet known. Real Google and Apple login: about one more day; advised after the expo, since anonymous phones can be upgraded later.
 - **Architecture review (2026-11-17):** eight candidates listed in the change log; none chosen or built yet. It also found two suspected faults, read from code and not confirmed by running: a plate's "estimate" label may be lost after a restart, and the Ramadan carb number disagrees between screen and warning.
 - **Agent skills setup:** done. See Agent skills below.
 - **Automatic food detection on Add Meal (2026-11-15):** each food of 20 g or more is weighed and photographed after 5 s at rest; Done names the whole meal. Tested only on a simulated scale with a fake Gemini.
@@ -79,13 +79,15 @@ hardware.py, scale.py     HX711 and camera drivers; calibration tool
 cloud_bridge.py           Lets a phone on any network use the scale through Supabase; started by start_scale_app.sh when .env has the scale's Supabase login
 scale_calibration.json    Calibration values, tracked in git
 start_all.sh              What boot and the Pi icons run: fullscreen scale; --tunnel adds the public address
+put_scale_online.sh       Mac: one step that updates the Pi, gives it its Supabase login and restarts the scale online
+release_testflight.sh     Mac: checks, release build without any Gemini key, upload to TestFlight (docs/TESTFLIGHT.md)
 start_scale_app.sh        Start the scale app (--headless --mock simulates it on a Mac)
 start_cloudflare_tunnel.sh, start_server.sh
 install_pi_desktop.sh     Pi setup, desktop icons, start at boot. Run again after every git pull on the Pi
 enable_usb_ssh_pi.sh      Pi: USB-C network (see Current state)
 connect_pi.sh             Mac: terminal on the Pi
 run_simulator.sh          Mac: run the app with the key from .env, on the real scale by default
-run_iphone.sh             Mac: install a test build on his own iPhone; never distribute it, the key is inside
+run_iphone.sh             Mac: install a test build on his own iPhone; with a free Personal Team it leaves out Sign in with Apple for that build
 run_checks.sh             Rebuilds the database, then runs all tests
 mobile/lib/
   app_controller.dart     App state; capture flow; saving
@@ -136,7 +138,7 @@ npx --yes supabase@3.5.0 db push --remote --yes           # apply new migrations
 Supabase: the CLI runs through `npx` (Homebrew refuses on this Mac). Before `config push`, run `config diff`:
 `config.jsonc` is matched to the hosted settings, and a careless push would turn off email confirmations and 2FA.
 
-On the Pi after new code: `git pull origin feature/scale-live-flow && ./install_pi_desktop.sh`.
+On the Pi after new code: `./put_scale_online.sh` from the Mac (push first; it pulls, installs, restarts and checks), or on the Pi `git pull origin feature/scale-live-flow && ./install_pi_desktop.sh`.
 
 ## Rules
 
@@ -242,6 +244,13 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 ## Change log
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
+
+### 2026-12-04: The real scale online through Supabase; TestFlight build ready to upload (commits 32635d3 and the next one)
+- Decided: Abdullah has the scale again and asked for everything to be prepared so that connecting it is one step, then for the app to be made ready for TestFlight and published, with time to spare. He then put the scale and the Mac on the same hotspot.
+- Changed: registered the real scale `miqdar-1` in Supabase; its login is in `supabase/scale_miqdar-1.env` on the Mac (ignored by git; kept out of the root so the Mac's simulated scale keeps `mac-sim`) and in `~/Miqdar/scale_cloud.env` on the Pi, which `start_scale_app.sh` now reads. New `put_scale_online.sh` (Mac): refuses unpushed scale code, finds the Pi, copies the login, stashes the Pi's own database change, pulls, runs `install_pi_desktop.sh`, restarts the scale on the touchscreen and reports its mode, sensor, link state and code. `install_pi_desktop.sh` skips apt when `sudo` needs a password and there is no terminal, and installs `websockets` and `qrcode` with pip instead. `run_iphone.sh` leaves out the Sign in with Apple entitlement for the run (and puts it back) when the project's team is a free Personal Team. TestFlight: `ITSAppUsesNonExemptEncryption` false; a privacy manifest (`PrivacyInfo.xcprivacy`, no tracking; photos, user id, name and email for app function; UserDefaults CA92.1) added to the Runner target; `release_testflight.sh` (paid team from Xcode's settings, sets it in the project, analyze and tests, release build with only the Supabase settings, refuses to upload if a Google-style key or the .env Gemini key is in the app, uploads with `xcodebuild -exportArchive`, build number = commit count); `docs/TESTFLIGHT.md` with the App Store Connect steps and text to paste; `docs/PRIVACY_POLICY.md` for Apple's privacy policy URL. Privacy & Data's scale row now says a scale linked over the internet sends its weight and photos through Miqdar's server, which deletes photos after about a day while the scale is on (this was missing since #47).
+- Tested: `put_scale_online.sh` against the real Pi, first run: Pi at 32635d3, pip installed websockets 17.4 and qrcode, the scale restarted in real mode, sensor ok, 0 g, the bridge signed in as miqdar-1 and connected, a pairing code shown; a screenshot of the touchscreen (grim) shows Link a Phone. Its check step was first run against the simulated scale, which found the Mac picking up the real scale's login (fixed by moving the file). `./release_testflight.sh` stops at the team check as intended. A copy with signing off and a fixed team: analyze and all tests passed, release archive built (1.1.0 build 135), no key inside, the Supabase address inside, `PrivacyInfo.xcprivacy` and the encryption flag in the app. The free-team check reads Xcode's settings correctly.
+- Not tested / risks: no phone has linked to the real scale yet; his iPhone read as unavailable to Xcode, so the new build is not on it. Nothing uploaded: Xcode has no paid team. The signed export and the upload step have never run. The Google button may draw a remark in Beta App Review as an unfinished feature. Gemini's free plan (about 20 requests a day per model) cannot serve an expo; billing is open decision 2. The touchscreen's QR was not scanned by a real camera.
+- Next: install the app on his iPhone (`./run_iphone.sh` with the phone unlocked and on the hotspot or cable), link by QR, weigh real food (with his OK for the Gemini request; this also closes #50), time it, and record it for #52. When the paid team appears: `docs/TESTFLIGHT.md` steps 2 to 5.
 
 ### 2026-12-03: Gemini through Miqdar's server; zero-calorie foods fixed (ticket #50, open)
 - Decided: Abdullah asked that the Gemini prompting and analysis stay at a good standard with the backend, with freedom to improve. The prompts, schemas, model order, low thinking, photo shrinking and warm-up were reviewed and kept as they are; the relay passes the same request through.

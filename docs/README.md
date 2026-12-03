@@ -10,6 +10,8 @@ When a document disagrees with the code, the code is right.
 | [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md) | How the scale, backend and app work, and how to run them |
 | [API.md](API.md) | Scale REST API, checked against the code |
 | [HARDWARE.md](HARDWARE.md) | Wiring, Raspberry Pi and calibration |
+| [TESTFLIGHT.md](TESTFLIGHT.md) | Publishing the app on TestFlight for the expo: the release script, the App Store Connect steps and the text to paste |
+| [PRIVACY_POLICY.md](PRIVACY_POLICY.md) | The public privacy policy, the URL given to Apple; keep it the same as Privacy & Data in the app |
 | [DESIGN.md](DESIGN.md) | The design system: colors, type, components and rules |
 | [APP_SCREENS.md](APP_SCREENS.md) | Every screen and control as they are now |
 | [ADDITION_TRIALS.md](ADDITION_TRIALS.md) | How to measure the 90% food-addition requirement on the real scale, record it and show it; the log, a simulated example and the scoring script are in `evaluation/addition_trials/` |

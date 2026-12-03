@@ -925,8 +925,8 @@ class PrivacyAndDataScreen extends StatelessWidget {
                         icon: MiqdarIcons.scale,
                         title: s.tr('Your scale', 'ميزانك'),
                         body: s.tr(
-                          'The scale keeps the photos it takes in its own storage. Deleting data in this app does not remove them.',
-                          'يحتفظ الميزان بالصور التي يلتقطها في ذاكرته. حذف البيانات من هذا التطبيق لا يزيلها.',
+                          'The scale keeps the photos it takes in its own storage. Deleting data in this app does not remove them. When this phone is linked to the scale over the internet, the scale\'s weight and photos reach it through Miqdar\'s server, run on Supabase, which only this phone can read them from and which deletes photos after about a day while the scale is on.',
+                          'يحتفظ الميزان بالصور التي يلتقطها في ذاكرته. حذف البيانات من هذا التطبيق لا يزيلها. وعند ربط هذا الهاتف بالميزان عبر الإنترنت يصله الوزن والصور عبر خادم مقدار، المشغَّل على Supabase، ولا يقرؤها منه غير هذا الهاتف، ويحذف الصور بعد يوم تقريباً ما دام الميزان يعمل.',
                         ),
                         isLast: true,
                       ),
