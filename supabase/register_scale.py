@@ -2,11 +2,11 @@
 
 Run on the Mac, where the Supabase CLI is logged in:
     python3 supabase/register_scale.py mac-sim --name "Simulated scale" --env .env
-    python3 supabase/register_scale.py miqdar-1 --name "Miqdar scale" --env scale_cloud.env
+    python3 supabase/register_scale.py miqdar-1 --name "Miqdar scale" --env supabase/scale_miqdar-1.env
 
 It writes SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, MIQDAR_SCALE_ID, MIQDAR_SCALE_EMAIL and
-MIQDAR_SCALE_PASSWORD into the given env file (replacing earlier values). For the Pi, copy those
-lines into ~/Miqdar/.env there. Never commit them. Running it again for the same id gives the
+MIQDAR_SCALE_PASSWORD into the given env file (replacing earlier values). put_scale_online.sh copies
+the real scale's file to the Pi as ~/Miqdar/scale_cloud.env. Never commit them. Running it again for the same id gives the
 scale a new password.
 """
 from __future__ import annotations

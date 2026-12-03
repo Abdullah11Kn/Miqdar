@@ -20,6 +20,14 @@ elif [[ -f "$HOME/.miqdar_env" ]]; then
   source "$HOME/.miqdar_env"
   set +a
 fi
+# On the Pi: the scale's own Supabase login, copied here by put_scale_online.sh (never on the Mac,
+# where .env holds the simulated scale's)
+if [[ -f scale_cloud.env ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source scale_cloud.env
+  set +a
+fi
 
 export GEMINI_MODEL="${GEMINI_MODEL:-gemini-3.1-flash-lite-preview}"
 export GEMINI_FALLBACK_MODELS="${GEMINI_FALLBACK_MODELS:-gemini-3-flash-preview,gemini-flash-latest}"

@@ -37,5 +37,23 @@ fi
 printf '{"GEMINI_API_KEY":"%s","MIQDAR_API_URL":"%s","SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s"}\n' \
   "$gemini_key" "$scale_url" "$supabase_url" "$supabase_key" > "$defines"
 
+# A free Personal Team cannot sign the Sign in with Apple capability. Until Xcode has the paid team,
+# build without it for this run (the file is put back afterwards): everything else works, and
+# Sign in with Apple says it failed.
+entitlements="$project_dir/mobile/ios/Runner/Runner.entitlements"
+team="$(grep -m 1 -o 'DEVELOPMENT_TEAM = [A-Z0-9]*' "$project_dir/mobile/ios/Runner.xcodeproj/project.pbxproj" | awk '{print $3}')"
+free_team="$(defaults export com.apple.dt.Xcode - 2>/dev/null | python3 -c '
+import plistlib, sys
+team = sys.argv[1]
+teams = plistlib.loads(sys.stdin.buffer.read()).get("IDEProvisioningTeamByIdentifier", {})
+print(int(any(t.get("teamID") == team and t.get("isFreeProvisioningTeam") for ts in teams.values() for t in ts)))
+' "$team" 2>/dev/null || echo 0)"
+if [[ "$free_team" == "1" ]]; then
+  cp "$entitlements" "$defines.entitlements"
+  trap 'cp "$defines.entitlements" "$entitlements"; rm -f "$defines" "$defines.entitlements"' EXIT
+  /usr/libexec/PlistBuddy -c "Delete :com.apple.developer.applesignin" "$entitlements"
+  echo "[!] Team $team is a free Personal Team: this build has no Sign in with Apple. The rest works."
+fi
+
 cd "$project_dir/mobile"
 flutter run --profile --no-resident -d "$device" --dart-define-from-file="$defines"

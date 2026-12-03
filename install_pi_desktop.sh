@@ -16,11 +16,19 @@ if command -v apt-get >/dev/null 2>&1; then
   for pkg in python3-lgpio python3-picamera2 python3-pil python3-tk python3-venv python3-websockets python3-qrcode curl; do
     dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
   done
-  if [[ ${#missing[@]} -gt 0 ]]; then
+  # Over SSH without a terminal, sudo cannot ask for the password: skip apt then, and fall back to
+  # pip for the two packages the cloud bridge and the link screen need (step 2).
+  can_sudo=1
+  if [[ ! -t 0 ]] && ! sudo -n true 2>/dev/null; then
+    can_sudo=0
+  fi
+  if [[ ${#missing[@]} -gt 0 && $can_sudo -eq 1 ]]; then
     sudo apt-get update
     sudo apt-get install -y "${missing[@]}"
+  elif [[ ${#missing[@]} -gt 0 ]]; then
+    echo "      sudo needs a password here; not installed with apt: ${missing[*]}"
   fi
-  if ! command -v cloudflared >/dev/null 2>&1; then
+  if [[ $can_sudo -eq 1 ]] && ! command -v cloudflared >/dev/null 2>&1; then
     case "$(uname -m)" in
       aarch64|arm64) cf_arch="arm64" ;;
       armv7l|armhf) cf_arch="arm" ;;
@@ -43,6 +51,11 @@ if [[ ! -f .venv/pyvenv.cfg ]] || ! grep -q "include-system-site-packages = true
   python3 -m venv --system-site-packages .venv
 fi
 .venv/bin/python -c "import PIL" 2>/dev/null || .venv/bin/python -m pip install --quiet -r backend/requirements.txt
+# The cloud bridge (websockets) and the touchscreen's QR (qrcode), if apt could not install them
+.venv/bin/python -c "import websockets" 2>/dev/null || .venv/bin/python -m pip install --quiet "websockets>=10.4" \
+  || echo "      websockets not installed: the scale works on this Wi-Fi only, not over the internet"
+.venv/bin/python -c "import qrcode" 2>/dev/null || .venv/bin/python -m pip install --quiet "qrcode>=7.4" \
+  || echo "      qrcode not installed: the link screen will show the typed code only"
 
 echo "[3/4] Nutrition database"
 [[ -f database/miqdar_nutrition.db ]] || .venv/bin/python database/scripts/build_database.py
