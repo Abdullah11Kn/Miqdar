@@ -56,6 +56,7 @@ phone. The Pi needs no Gemini key. `--analyze-on-scale` or `--server` is the old
 - **Gemini:** free plan. Flash models allow about 20 requests a day per model. On 2026-11-02 the main model was
   overloaded and the last fallback was out of quota.
 - **Next work (after the code review, all fixed):** every ticket from GitHub issue #1 (#2 to #13) is built. Still open because they need hardware: #4 and #5 (real scale), #10 and #13 (real iPhone).
+- **Scale over the internet, for TestFlight and the expo (2026-12-03):** planned in issue #45, tickets #46 to #52; nothing built yet. Supabase project "Miqdar" exists; paid Apple Developer Program enrolled. Expo date not yet known.
 - **Architecture review (2026-11-17):** eight candidates listed in the change log; none chosen or built yet. It also found two suspected faults, read from code and not confirmed by running: a plate's "estimate" label may be lost after a restart, and the Ramadan carb number disagrees between screen and warning.
 - **Agent skills setup:** done. See Agent skills below.
 - **Automatic food detection on Add Meal (2026-11-15):** each food of 20 g or more is weighed and photographed after 5 s at rest; Done names the whole meal. Tested only on a simulated scale with a fake Gemini.
@@ -221,7 +222,7 @@ Waiting for Abdullah. Do not settle these alone.
 1. **Public repository contains the Pi hotspot password** in `docs/HARDWARE.md`, and possibly the PDFs in
    `docs/archive/handover/`. Deleting it from current files does not remove it from git history. Change the password on
    the devices (Wi-Fi and Pi login), or make the repository private. Going private also needs login on the Pi for `git pull`.
-2. **Enable Gemini billing.** On 2026-11-04 he chose to stay on the free plan for now and pay later if other people will test the app.
+2. **Enable Gemini billing.** On 2026-11-04 he chose to stay on the free plan for now and pay later if other people will test the app. Now due: the TestFlight expo plan (#45) needs it, with a spending cap.
 3. **Merge to `main`.** Only when he says.
 4. **The Profile tab's Arabic name.** The design system says حسابي ("my account"). The app says ملفي, changed by another session on 2026-11-05 because there are no accounts. The new design left it as ملفي.
 
@@ -231,6 +232,12 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 ## Change log
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
+
+### 2026-12-03: Plan for the scale over the internet, Supabase and TestFlight (no code changed)
+- Decided: Abdullah wants visitors at an expo to install the app from TestFlight, link their own phone to the scale and use it from any network, with no shared hotspot. He asked first whether a Supabase backend fits in 1 to 1.5 days; the answer was about 3 days of building plus Apple's waiting time, with the diary staying on the phone and no real accounts (anonymous sign-in). He enrolled in the paid Apple Developer Program (Individual) and created the Supabase project "Miqdar" (region ap-southeast-1, Singapore). The scale is not with him now, so everything is built and tested on the simulated scale first.
+- Changed: spec published as issue #45, tickets #46 to #52. Design: a bridge (`cloud_bridge.py`) on the Pi passes the app's existing requests through Supabase Realtime to the local API, so the scale code is unchanged; photos through a private Storage bucket; QR linking, one phone at a time; Gemini through a Supabase Edge Function so release builds hold no key. The Supabase command-line tool runs through `npx supabase@3.5.0`, because Homebrew refuses to install with this Mac's outdated Command Line Tools; it is logged in to his account.
+- Tested: nothing to run. The project, its organization and its public keys were listed through the CLI; the secret keys were not read.
+- Next: ticket #46. `supabase link` and `db push` need the database password: Abdullah adds it to `.env` as `SUPABASE_DB_PASSWORD`. Turn on Gemini billing with a cap before the expo.
 
 ### 2026-11-26: Context for the Third Design Notebook (no code changed)
 - Decided: Abdullah asked for one file with every change since his first and second design notebooks, to give an AI model that will write the third; not the notebook itself. Mid-task he asked for no dates in the file, so he can place the work in his own meeting schedule, and for nothing describing the first two notebooks.
