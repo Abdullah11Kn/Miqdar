@@ -14,6 +14,10 @@ const canvas = document.getElementById('gl');
 const debugEl = document.getElementById('debug');
 if (params.has('debug')) document.body.classList.add('debug');
 
+// The 3D needs the fonts first: the scale's screen and the seeds' number are drawn in Thmanyah.
+await Promise.all([
+  "700 40px 'Thmanyah Serif Display'", "400 40px 'Thmanyah Sans'", "500 40px 'Thmanyah Sans'", "700 40px 'Thmanyah Sans'",
+].map((f) => document.fonts.load(f)));
 const world = await createWorld(canvas);
 const overlay = createOverlay(document.getElementById('overlay'));
 
