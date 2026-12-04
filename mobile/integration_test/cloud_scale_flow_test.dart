@@ -62,7 +62,7 @@ void main() {
     Future<void> placeFood(double grams) async {
       final reply = await controller.apiService.cloudScale!
           .request('POST', '/scale/simulate', body: {'weight_g': grams}, timeout: const Duration(seconds: 10));
-      expect(reply.statusCode, 200, reason: 'simulate $grams g');
+      expect(reply.status, 200, reason: 'simulate $grams g');
     }
 
     bool near(double grams) => (controller.scaleDevice.liveWeightG - grams).abs() < 3;

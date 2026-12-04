@@ -134,15 +134,15 @@ void main() {
       final channel = FakeChannel();
       final link = CloudScaleLink(_claim, channel, clock: () => now);
       await link.open();
-      expect(link.live().statusCode, 503);
-      expect(link.live().body, contains('SCALE_OFFLINE'));
+      expect(link.liveNow().status, 503);
+      expect(link.liveNow().body!['error'], 'SCALE_OFFLINE');
       channel.pushLive({'live_weight_g': 180.0, 'is_stable': true});
       await Future<void>.delayed(Duration.zero);
       expect(link.online, isTrue);
-      expect(jsonDecode(link.live().body)['live_weight_g'], 180.0);
+      expect(link.liveNow().body!['live_weight_g'], 180.0);
       now = now.add(const Duration(seconds: 4));
       expect(link.online, isFalse);
-      expect(link.live().statusCode, 503);
+      expect(link.liveNow().status, 503);
     });
 
     test('an answer comes back with its photo put back in place, downloaded once', () async {
@@ -150,8 +150,8 @@ void main() {
       final link = CloudScaleLink(_claim, channel);
       await link.open();
       final first = await link.request('POST', '/scale/capture', body: {'save': false}, timeout: const Duration(seconds: 2));
-      final body = jsonDecode(utf8.decode(first.bodyBytes)) as Map<String, dynamic>;
-      expect(first.statusCode, 200);
+      final body = first.body!;
+      expect(first.status, 200);
       expect(base64Decode(body['image_base64'] as String), _jpeg);
       expect(body.containsKey('image_path'), isFalse);
       await link.request('GET', '/scale/capture/latest', timeout: const Duration(seconds: 2));
@@ -163,7 +163,7 @@ void main() {
       final link = CloudScaleLink(_claim, channel, resendAfter: const [Duration(milliseconds: 50)]);
       await link.open();
       final reply = await link.request('POST', '/scale/tare', body: {}, timeout: const Duration(seconds: 2));
-      expect(reply.statusCode, 200);
+      expect(reply.status, 200);
       expect(channel.sent.length, 2);
       expect(channel.sent[0]['id'], channel.sent[1]['id']);
     });

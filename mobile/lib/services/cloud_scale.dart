@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'scale_transport.dart';
 import 'supabase_session.dart';
 
 /// Reaching the scale from any network, through Supabase (issue #45, #48).
@@ -240,7 +240,7 @@ class _SupabaseScaleChannel implements ScaleChannel {
 
 /// A linked scale, answering like the scale's own address does: same paths, same JSON, photos
 /// included. [ApiService] uses it in place of HTTP while the phone holds a scale.
-class CloudScaleLink {
+class CloudScaleLink implements ScaleTransport {
   CloudScaleLink(
     this.claim,
     this._channel, {
@@ -286,8 +286,14 @@ class CloudScaleLink {
     }
   }
 
+  @override
+  String get where => 'the scale over the internet';
+
   /// The latest live status the scale pushed, as /scale/live would answer.
-  http.Response live() {
+  @override
+  Future<ScaleReply> live() async => liveNow();
+
+  ScaleReply liveNow() {
     if (_liveAt == null || _now().difference(_liveAt!) > liveMaxAge) {
       return _json(503, {'error': 'SCALE_OFFLINE'});
     }
@@ -295,8 +301,15 @@ class CloudScaleLink {
     return _json(live['status'] as int? ?? 502, live['body'] ?? const {});
   }
 
+  @override
+  Future<ScaleReply> get(String path, {required Duration timeout}) => request('GET', path, timeout: timeout);
+
+  @override
+  Future<ScaleReply> post(String path, Map<String, dynamic> body, {required Duration timeout}) =>
+      request('POST', path, body: body, timeout: timeout);
+
   /// Sends one request to the scale and waits for its answer, photos put back in place.
-  Future<http.Response> request(String method, String path, {Map<String, dynamic>? body, required Duration timeout}) async {
+  Future<ScaleReply> request(String method, String path, {Map<String, dynamic>? body, required Duration timeout}) async {
     if (_closed) throw const ScaleCloudException('network', 'link closed');
     final id = List.generate(16, (_) => _random.nextInt(16).toRadixString(16)).join();
     final waiter = Completer<Map<String, dynamic>>();
@@ -344,11 +357,8 @@ class CloudScaleLink {
     return encoded;
   }
 
-  static http.Response _json(int status, Object body) => http.Response.bytes(
-        utf8.encode(jsonEncode(body)),
-        status,
-        headers: const {'content-type': 'application/json; charset=utf-8'},
-      );
+  static ScaleReply _json(int status, Object body) =>
+      ScaleReply(status, body is Map ? Map<String, dynamic>.from(body) : null, text: jsonEncode(body));
 
   Future<void> close() async {
     _closed = true;
