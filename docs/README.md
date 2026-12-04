@@ -15,6 +15,7 @@ When a document disagrees with the code, the code is right.
 | [EXPO_DISPLAY.md](EXPO_DISPLAY.md) | The looping film for an upright monitor at the expo: how to run it on this Mac or another computer, what it shows, how to change it |
 | [DESIGN.md](DESIGN.md) | The design system: colors, type, components and rules |
 | [APP_SCREENS.md](APP_SCREENS.md) | Every screen and control as they are now |
+| [ONBOARDING_UX.md](ONBOARDING_UX.md) | Getting Started, the first-run questions: each design choice, the UX principle behind it and its source, for reports and the poster |
 | [ADDITION_TRIALS.md](ADDITION_TRIALS.md) | How to measure the 90% food-addition requirement on the real scale, record it and show it; the log, a simulated example and the scoring script are in `evaluation/addition_trials/` |
 | [REPORT_3_INPUT.md](REPORT_3_INPUT.md) | Full technical record for Report 3: all work from 12 October to 5 November 2026, excluding the new design |
 | [NOTEBOOK_3_CONTEXT.md](NOTEBOOK_3_CONTEXT.md) | Everything since the Second Design Notebook, for an AI model that writes the Third: undated on purpose, with a section the team fills in (meetings, feedback, other disciplines) |

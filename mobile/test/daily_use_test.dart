@@ -255,6 +255,26 @@ void main() {
       expect(reminders.scheduled, isEmpty);
     });
 
+    test("Getting Started's reminders: lunch at 2 pm and dinner at 10 pm, not for a meal already logged today",
+        () async {
+      final c = await build();
+      expect(await c.updateReminders(ReminderSettings.gettingStarted), isTrue);
+      expect(reminders.scheduled.map((r) => (r.id, r.hour, r.minute, r.skipToday)), [(2, 14, 0, false), (3, 22, 0, false)]);
+
+      // Logging lunch (here: removing another meal, which also changes the day) sets them again.
+      final now = DateTime.now();
+      final lunch = meal('Kabsa', DateTime(now.year, now.month, now.day, 12, 30));
+      final old = meal('Dates', now.subtract(const Duration(days: 3)));
+      c.meals = [lunch, old];
+      await c.deleteMeal(old.id);
+      await pumpEventQueue();
+      expect(reminders.scheduled.map((r) => (r.id, r.skipToday)), [(2, true), (3, false)]);
+
+      await c.deleteMeal(lunch.id);
+      await pumpEventQueue();
+      expect(reminders.scheduled.map((r) => (r.id, r.skipToday)), [(2, false), (3, false)]);
+    });
+
     test('settings survive being stored, and the text follows the language', () async {
       final c = await build();
       await c.updateReminders(c.reminderSettings.copyWith(enabled: true));

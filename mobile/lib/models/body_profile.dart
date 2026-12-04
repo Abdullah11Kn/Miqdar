@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'nutrition.dart';
 
 enum BodySex { male, female }
@@ -36,8 +38,17 @@ class BodyProfile {
 
   static const minAge = 5;
   static const maxAge = 110;
+
+  /// The fastest pace allowed for anyone, whatever their weight; heavier people may go up to
+  /// [PaceGuide.max]. Kept so a pace chosen before the guide existed stays valid.
   static const maxWeeklyPaceKg = 0.5;
   static const underweightBmi = 18.5;
+
+  /// The fastest weekly pace allowed for this weight and goal.
+  static double maxPaceKg(double weightKg, WeightGoal goal) {
+    final guide = PaceGuide.forWeight(weightKg, goal);
+    return guide == null ? maxWeeklyPaceKg : math.max(maxWeeklyPaceKg, guide.max);
+  }
 
   final BodySex sex;
   final int birthYear;
@@ -95,7 +106,7 @@ class BodyProfile {
       found.add(BodyProfileProblem.targetUnderweight);
     }
     final pace = weeklyPaceKg;
-    if (pace == null || pace <= 0 || pace > maxWeeklyPaceKg) found.add(BodyProfileProblem.pace);
+    if (pace == null || pace <= 0 || pace > maxPaceKg(weightKg, goal) + 0.001) found.add(BodyProfileProblem.pace);
     return found;
   }
 
@@ -138,43 +149,169 @@ class GoalSuggestion {
   final bool limitedToMinimum;
 }
 
-/// Mifflin-St Jeor, adjusted for the weekly pace. Expects a profile with no [BodyProfile.problems].
-/// Nutrients the profile says nothing about (sugar, sodium and so on) keep their values from [base].
-GoalSuggestion suggestGoals(BodyProfile profile, NutritionGoals base, DateTime now) {
+/// Every step from the answers to the daily goal, with the user's own numbers, so the app can
+/// show how it worked the goal out. [suggestGoals] uses exactly these numbers.
+class GoalBreakdown {
+  const GoalBreakdown({
+    required this.age,
+    required this.restingKcal,
+    required this.activityMultiplier,
+    required this.maintenanceKcal,
+    required this.changeKcal,
+    required this.plannedKcal,
+    required this.minimumKcal,
+    required this.calories,
+    required this.protein,
+    required this.fat,
+    required this.carbohydrates,
+  });
+
+  final int age;
+
+  /// Mifflin-St Jeor: the energy the body uses at rest.
+  final double restingKcal;
+  final double activityMultiplier;
+
+  /// Resting energy times the activity factor: what keeps the weight steady.
+  final double maintenanceKcal;
+
+  /// Taken away to lose, added to gain; 0 to keep the weight.
+  final double changeKcal;
+  final double plannedKcal;
+
+  /// The safe minimum the goal never goes below.
+  final double minimumKcal;
+
+  /// The goal, rounded to 50 kcal and kept within the safe range.
+  final double calories;
+  final double protein;
+  final double fat;
+  final double carbohydrates;
+
+  bool get limitedToMinimum => plannedKcal < minimumKcal;
+}
+
+/// Null when the formula is not meant for this person (see [GoalSuggestion.block]).
+GoalBreakdown? goalBreakdown(BodyProfile profile, DateTime now) {
   final age = profile.ageOn(now);
-  if (age < 18) return const GoalSuggestion(block: GoalBlock.underAge);
   final isFemale = profile.sex == BodySex.female;
-  if (isFemale && profile.pregnantOrBreastfeeding) {
-    return const GoalSuggestion(block: GoalBlock.pregnancy);
-  }
+  if (age < 18 || (isFemale && profile.pregnantOrBreastfeeding)) return null;
 
   final restingKcal = 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * age + (isFemale ? -161 : 5);
-  final pace = (profile.weeklyPaceKg ?? 0).clamp(0.0, BodyProfile.maxWeeklyPaceKg);
+  final pace = (profile.weeklyPaceKg ?? 0).clamp(0.0, BodyProfile.maxPaceKg(profile.weightKg, profile.goal));
   const kcalPerDayPerKgPerWeek = 7700 / 7;
   final change = switch (profile.goal) {
     WeightGoal.lose => -pace * kcalPerDayPerKgPerWeek,
     WeightGoal.gain => pace * kcalPerDayPerKgPerWeek,
     WeightGoal.maintain => 0.0,
   };
-  final planned = restingKcal * profile.activity.multiplier + change;
+  final maintenance = restingKcal * profile.activity.multiplier;
+  final planned = maintenance + change;
 
   final minimum = isFemale ? 1200.0 : 1500.0;
   final calories = _roundTo(planned.clamp(minimum, 4500.0), 50);
   final protein = _roundTo((1.6 * profile.weightKg).clamp(20.0, 300.0), 5);
   final fat = _roundTo((calories * 0.3 / 9).clamp(20.0, 200.0), 5);
   final carbs = _roundTo(((calories - protein * 4 - fat * 9) / 4).clamp(30.0, 500.0), 10);
+  return GoalBreakdown(
+    age: age,
+    restingKcal: restingKcal,
+    activityMultiplier: profile.activity.multiplier,
+    maintenanceKcal: maintenance,
+    changeKcal: change,
+    plannedKcal: planned,
+    minimumKcal: minimum,
+    calories: calories,
+    protein: protein,
+    fat: fat,
+    carbohydrates: carbs,
+  );
+}
 
+/// Mifflin-St Jeor, adjusted for the weekly pace. Expects a profile with no [BodyProfile.problems].
+/// Nutrients the profile says nothing about (sugar, sodium and so on) keep their values from [base].
+GoalSuggestion suggestGoals(BodyProfile profile, NutritionGoals base, DateTime now) {
+  if (profile.ageOn(now) < 18) return const GoalSuggestion(block: GoalBlock.underAge);
+  if (profile.sex == BodySex.female && profile.pregnantOrBreastfeeding) {
+    return const GoalSuggestion(block: GoalBlock.pregnancy);
+  }
+  final b = goalBreakdown(profile, now)!;
   return GoalSuggestion(
     goals: base.copyWith(
-      calories: calories,
-      protein: protein,
-      fat: fat,
-      carbohydrates: carbs,
-      sugar: freeSugarLimitG(calories),
+      calories: b.calories,
+      protein: b.protein,
+      fat: b.fat,
+      carbohydrates: b.carbohydrates,
+      sugar: freeSugarLimitG(b.calories),
       trackingOnly: false,
     ),
-    limitedToMinimum: planned < minimum,
+    limitedToMinimum: b.limitedToMinimum,
   );
+}
+
+/// The weekly pace a person can choose, in kg, worked out from their weight. Losing about 0.5 to 1%
+/// of body weight a week, with enough protein, helps keep muscle; gaining about 0.25 to 0.5% a week
+/// adds less fat. The screen shows only kilograms, never the percentages.
+class PaceGuide {
+  const PaceGuide({
+    required this.min,
+    required this.max,
+    required this.recommendedLow,
+    required this.recommendedHigh,
+    required this.start,
+  });
+
+  final double min;
+  final double max;
+  final double recommendedLow;
+  final double recommendedHigh;
+
+  /// Where the slider starts: the middle of the recommended range.
+  final double start;
+
+  static const step = 0.05;
+
+  /// Null when the goal is to keep the weight.
+  static PaceGuide? forWeight(double weightKg, WeightGoal goal) {
+    double kg(double percent) => math.max(step, _roundStep(weightKg * percent / 100));
+    return switch (goal) {
+      WeightGoal.maintain => null,
+      WeightGoal.lose => PaceGuide(
+          min: kg(0.25),
+          max: kg(1.0),
+          recommendedLow: kg(0.5),
+          recommendedHigh: kg(1.0),
+          start: kg(0.75),
+        ),
+      WeightGoal.gain => PaceGuide(
+          min: kg(0.1),
+          max: kg(0.5),
+          recommendedLow: kg(0.25),
+          recommendedHigh: kg(0.5),
+          start: kg(0.375),
+        ),
+    };
+  }
+
+  bool isRecommended(double pace) => pace >= recommendedLow - 0.001 && pace <= recommendedHigh + 0.001;
+
+  static double _roundStep(double value) => double.parse(((value / step).round() * step).toStringAsFixed(2));
+}
+
+/// When the target is reached at this pace, or null if it cannot be worked out.
+DateTime? reachDate({required double weightKg, required double targetKg, required double paceKg, required DateTime now}) {
+  if (paceKg <= 0) return null;
+  final weeks = (weightKg - targetKg).abs() / paceKg;
+  if (weeks.isNaN || weeks > 520) return null;
+  return now.add(Duration(days: (weeks * 7 - 1e-6).ceil()));
+}
+
+/// Where the rulers start before anyone touches them: values typical for adults in Saudi Arabia,
+/// so most people only need a small turn. They are starting points, never saved on their own.
+abstract final class TypicalBody {
+  static const ageYears = 25;
+  static double heightCm(BodySex? sex) => sex == BodySex.female ? 157 : 170;
+  static double weightKg(BodySex? sex) => sex == BodySex.female ? 68 : 80;
 }
 
 double _roundTo(double value, int step) => (value / step).round() * step.toDouble();

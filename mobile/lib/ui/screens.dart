@@ -18,6 +18,7 @@ import 'widgets/charts_and_gauges.dart';
 
 export 'auth_screens.dart';
 export 'body_profile_screen.dart';
+export 'getting_started/getting_started_flow.dart';
 export 'describe_meal_sheet.dart';
 export 'diary_and_detail_screen.dart';
 export 'home_screen.dart';

@@ -137,11 +137,63 @@ void main() {
       expect(thin.problems(_now), contains(BodyProfileProblem.targetUnderweight));
     });
 
-    test('the pace is limited to 0.5 kg a week', () {
-      final fast = _profile(goal: WeightGoal.lose, target: 70, pace: 1);
+    test('the pace is limited to 1% of body weight a week, and 0.5 kg is always allowed', () {
+      expect(_profile(goal: WeightGoal.lose, target: 70, pace: 0.8).problems(_now), isEmpty);
+      final fast = _profile(goal: WeightGoal.lose, target: 70, pace: 0.85);
       expect(fast.problems(_now), contains(BodyProfileProblem.pace));
+      final light = _profile(goal: WeightGoal.lose, height: 160, weight: 45, target: 48, pace: 0.5);
+      expect(light.problems(_now), isNot(contains(BodyProfileProblem.pace)));
       final none = _profile(goal: WeightGoal.lose, target: 70);
       expect(none.problems(_now), contains(BodyProfileProblem.pace));
+    });
+  });
+
+  group('pace guide', () {
+    test('losing: 0.25 to 1% a week, 0.5 to 1% recommended, starting in the middle, in steps of 0.05 kg', () {
+      final g = PaceGuide.forWeight(80, WeightGoal.lose)!;
+      expect([g.min, g.max, g.recommendedLow, g.recommendedHigh, g.start], [0.2, 0.8, 0.4, 0.8, 0.6]);
+      expect(g.isRecommended(0.6), isTrue);
+      expect(g.isRecommended(0.3), isFalse);
+    });
+
+    test('gaining: 0.1 to 0.5% a week, 0.25 to 0.5% recommended', () {
+      final g = PaceGuide.forWeight(80, WeightGoal.gain)!;
+      expect([g.min, g.max, g.recommendedLow, g.recommendedHigh, g.start], [0.1, 0.4, 0.2, 0.4, 0.3]);
+    });
+
+    test('keeping the weight has no pace', () {
+      expect(PaceGuide.forWeight(80, WeightGoal.maintain), isNull);
+    });
+
+    test('every pace the guide offers is accepted by the profile', () {
+      for (final weight in [45.0, 62.5, 80.0, 120.0, 180.0]) {
+        final g = PaceGuide.forWeight(weight, WeightGoal.lose)!;
+        final p = _profile(goal: WeightGoal.lose, height: 190, weight: weight, target: weight - 5, pace: g.max);
+        expect(p.problems(_now), isNot(contains(BodyProfileProblem.pace)), reason: '$weight kg');
+      }
+    });
+
+    test('the date the target is reached', () {
+      final when = reachDate(weightKg: 86.4, targetKg: 78, paceKg: 0.6, now: DateTime(2026, 12, 4))!;
+      expect(when, DateTime(2026, 12, 4).add(const Duration(days: 98)));
+      expect(reachDate(weightKg: 80, targetKg: 75, paceKg: 0, now: _now), isNull);
+    });
+  });
+
+  group('how the goal was worked out', () {
+    test('the steps add up to the suggested goal', () {
+      final p = _profile(goal: WeightGoal.lose, target: 70, pace: 0.5);
+      final b = goalBreakdown(p, _now)!;
+      expect(b.restingKcal, 1780);
+      expect(b.maintenanceKcal, closeTo(2759, 0.01));
+      expect(b.changeKcal, closeTo(-550, 0.01));
+      final goals = _suggest(p).goals!;
+      expect([b.calories, b.protein, b.fat, b.carbohydrates], [goals.calories, goals.protein, goals.fat, goals.carbohydrates]);
+    });
+
+    test('is not given where no goal is calculated', () {
+      expect(goalBreakdown(_profile(age: 16), _now), isNull);
+      expect(goalBreakdown(_profile(sex: BodySex.female, pregnant: true), _now), isNull);
     });
   });
 
@@ -182,11 +234,15 @@ void main() {
       expect(c.goals.calories, 1900);
     });
 
-    test('a test build can skip it', () {
+    test('Skip lets anyone in, and Home offers to finish it until the profile is saved', () async {
       final c = controller();
       c.signIn(email: '');
+      expect(c.offersGettingStarted, isFalse);
       c.skipBodyProfile();
       expect(c.needsBodyProfile, isFalse);
+      expect(c.offersGettingStarted, isTrue);
+      await c.saveBodyProfile(_profile());
+      expect(c.offersGettingStarted, isFalse);
     });
   });
 

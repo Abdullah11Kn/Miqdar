@@ -9,7 +9,8 @@ photo_library edit close swap_horiz search_off restaurant restaurant_menu notes 
 dark_mode folder_open exposure_zero download check camera_enhance bolt wifi warning track_changes shield schedule replay
 remove_circle refresh phone_iphone no_food logout language fact_check edit_calendar done_all devices delete
 delete_forever check_circle build arrow_forward add_task add_circle mic star water_drop barcode_scanner
-bloodtype share favorite document_scanner monitor_heart""".split()
+bloodtype share favorite document_scanner monitor_heart chair directions_walk directions_run fitness_center
+construction trending_down trending_flat trending_up male female cake height monitor_weight pregnant_woman""".split()
 cp = dict(l.split() for l in open(codepoints) if l.strip())
 missing = [n for n in names if n not in cp]
 assert not missing, missing
@@ -22,7 +23,8 @@ f = instancer.instantiateVariableFont(f, {"wght": (300, 400), "opsz": 24, "GRAD"
 for n in f['name'].names:
     if n.nameID in (1, 4, 16): n.string = 'Miqdar Symbols'
 f.save(out_font)
-mirror = {'chevron_right', 'chevron_left', 'arrow_forward', 'logout'}
+mirror = {'chevron_right', 'chevron_left', 'arrow_forward', 'logout', 'trending_down', 'trending_flat', 'trending_up',
+          'directions_walk', 'directions_run'}
 def camel(n):
     p = n.split('_'); return p[0] + ''.join(x.capitalize() for x in p[1:])
 lines = ["import 'package:flutter/widgets.dart';", "",

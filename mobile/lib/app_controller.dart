@@ -80,7 +80,9 @@ class MiqdarController extends ChangeNotifier {
         scaleCloud = scaleCloud ?? ScaleCloud.shared,
         reminderScheduler = reminderScheduler ?? LocalNotificationReminders(),
         barcodeReader = barcodeReader ?? PhotoBarcodeReader(),
-        healthSync = healthSync ?? PlatformHealthSync();
+        healthSync = healthSync ?? PlatformHealthSync() {
+    addListener(_refreshRemindersOnChange);
+  }
 
   /// Miqdar accounts (Sign in with Apple through Supabase). The diary stays on the phone.
   final AccountService accounts;
@@ -270,8 +272,20 @@ class MiqdarController extends ChangeNotifier {
   /// The answers behind the calculated goal. Stays on this phone and never goes to Gemini.
   BodyProfile? bodyProfile;
 
-  /// Test builds only: lets Abdullah get past the required profile while testing.
+  /// The user tapped Skip in Getting Started. Home then offers to set the goal later.
   bool bodyProfileSkipped = false;
+
+  /// Home shows "Set your daily goal" until the profile is done.
+  bool get offersGettingStarted => !account.isDemo && bodyProfile == null && bodyProfileSkipped;
+
+  /// Apple Health can fill in Getting Started: not in the demo or a Showcase Scenario.
+  bool get canFillFromHealth => !account.isDemo && !inShowcase;
+
+  /// Turns Apple Health on and reads what it knows about the person. Null if they refused.
+  Future<HealthBodyBasics?> fillFromHealth() async {
+    if (!canFillFromHealth || !await setHealthSync(true)) return null;
+    return healthSync.readBodyBasics();
+  }
 
   /// A brand new user with no goals of their own to keep, even if they left and came back.
   bool bodyProfileIsFirstRun = false;
@@ -1401,8 +1415,24 @@ class MiqdarController extends ChangeNotifier {
                 body: _reminderText(reminderSettings.meals[i].meal),
                 hour: reminderSettings.meals[i].hour,
                 minute: reminderSettings.meals[i].minute,
+                skipToday: _loggedToday().contains(reminderSettings.meals[i].meal),
               ),
       ]);
+
+  Set<String> _loggedToday() => {for (final m in meals) if (diaryDayOf(m.eatenAt) == today) m.mealType};
+
+  String _remindersKey = '';
+
+  /// A reminder is not sent for a meal already logged today, so logging, undoing or removing a
+  /// meal sets them again. Runs after every change; does nothing unless today's meals changed.
+  void _refreshRemindersOnChange() {
+    if (!reminderSettings.enabled || inShowcase) return;
+    final key = '${today.toIso8601String()}|${(_loggedToday().toList()..sort()).join(',')}';
+    if (key == _remindersKey) return;
+    final first = _remindersKey.isEmpty;
+    _remindersKey = key;
+    if (!first) unawaited(_applyReminders().catchError((Object _) {}));
+  }
 
   String _reminderText(String meal) {
     final s = S(isAr);

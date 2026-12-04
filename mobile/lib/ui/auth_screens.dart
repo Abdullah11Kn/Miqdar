@@ -114,7 +114,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 500),
-        pageBuilder: (_, __, ___) => needsProfile ? BodyProfileScreen(firstRun: firstRun) : const MainShell(),
+        pageBuilder: (_, __, ___) => needsProfile ? GettingStartedFlow(firstRun: firstRun) : const MainShell(),
         transitionsBuilder: (_, animation, __, child) => FadeTransition(
           opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
           child: child,
@@ -242,13 +242,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
   /// After Get Started or Sign in with Apple: the body profile first time, then the app.
   void _continueIntoApp() {
     final controller = MiqdarScope.of(context);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => controller.needsBodyProfile
-            ? BodyProfileScreen(firstRun: controller.bodyProfileIsFirstRun)
-            : const MainShell(),
-      ),
-    );
+    // Decided once, here: a builder that asked again on every rebuild would swap Getting Started
+    // for Home the moment its goal is saved, before the scale and reminder pages.
+    final Widget next =
+        controller.needsBodyProfile ? GettingStartedFlow(firstRun: controller.bodyProfileIsFirstRun) : const MainShell();
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
   }
 
   void _tryDemo() {

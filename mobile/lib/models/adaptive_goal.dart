@@ -71,7 +71,7 @@ AdaptiveGoal? suggestAdaptiveGoal({
 
   final averageIntake = intake.values.reduce((a, b) => a + b) / intake.length;
   final burn = averageIntake - kgPerDay * kcalPerKg;
-  final pace = (weeklyPaceKg ?? 0).clamp(0.0, BodyProfile.maxWeeklyPaceKg);
+  final pace = (weeklyPaceKg ?? 0).clamp(0.0, BodyProfile.maxPaceKg(ys.last, goal));
   final change = switch (goal) {
     WeightGoal.lose => -pace * kcalPerKg / 7,
     WeightGoal.gain => pace * kcalPerKg / 7,

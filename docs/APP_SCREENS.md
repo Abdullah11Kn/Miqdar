@@ -71,9 +71,9 @@ live in `mobile/lib/theme.dart`.
 ```text
 Splash
 ├─ First time → Welcome
-│    ├─ Get Started → Body Profile → Your Daily Goal → Main app
+│    ├─ Get Started → Getting Started (one question a page) → Your Daily Goal → Scale → Reminders → Main app
 │    └─ Try with Sample Data → Main app (demo)
-├─ Returning, no body profile yet → Body Profile → Your Daily Goal → Main app
+├─ Returning, no body profile yet → Getting Started → Main app
 └─ Returning → Main app
 
 Main app: floating tab capsule with 4 tabs, and a separate Add Meal circle
@@ -131,21 +131,28 @@ splash's spot and shrinks, while the photos and actions fade in.
    to plain black behind the actions. Photos and their sources: `mobile/assets/welcome/`.
 2. **Top row:** a language pill (`العربية` or `English`) and **Try with Sample Data**, which opens the demo.
 3. **Logo** and the headline "Weigh it. Snap it. Know what you ate."
-4. **Get Started** (white pill): opens Body Profile, then the app with the user's real, empty diary.
+4. **Get Started** (white pill): opens Getting Started, then the app with the user's real, empty diary.
 5. **Sign Up** (outlined) and **Log In** (text): placeholders for accounts Abdullah will build. Both open a sheet saying
    accounts are coming soon, with Get Started and Not Now.
 
+### Getting Started
+
+The first time a real user needs a body profile (after Get Started, or on the next launch for someone updating the app),
+they get Getting Started: one question a page, with rulers for height and weight, a wheel for age, cards for choices, a
+pace slider, the daily goal with "How we worked this out", then Connect your Miqdar scale and Remind me to log meals.
+**Skip** at the top of every page goes into the app, in every build; Home then shows "Set your daily goal" until it is
+done. The pages, and the reasons behind them, are in `docs/ONBOARDING_UX.md`.
+
 ### Body Profile
 
-Required for every real user, once: after Get Started, or on the next launch for someone updating the app. The demo skips
-it. Test builds show a **Skip** text button at the top; release builds do not. From Profile it opens filled in, with a back arrow.
+From Profile only, for changing the answers: the one-page form below opens filled in, with a back arrow. The demo skips it.
 
 1. **Text:** the answers calculate the daily goal, stay on this phone and are not sent to Gemini.
 2. **First card:** Sex chips (Male, Female). Selecting Female adds "Pregnant or breastfeeding?" with Yes and No. Age, Height (cm)
    and Weight (kg) fields.
 3. **"How active are you?"** chips, five levels.
 4. **"What is your goal?"** chips: Lose weight, Keep my weight, Gain weight. Losing or gaining adds Target weight and Weekly
-   pace (0.25 or 0.5 kg a week).
+   pace (0.25 or 0.5 kg a week; Getting Started offers up to 1% of body weight a week).
 5. **Calculate My Goal** stays fixed at the bottom. Missing or impossible answers show red messages in place.
 
 ### Your Daily Goal

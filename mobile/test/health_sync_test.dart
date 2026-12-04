@@ -37,6 +37,11 @@ class FakeHealth implements HealthSync {
   Future<List<BodyWeightEntry>> readWeights(DateTime since) async => weightsInHealth;
   @override
   Future<List<GlucoseReading>> readGlucose(DateTime since) async => glucoseInHealth;
+
+  HealthBodyBasics basics = const HealthBodyBasics();
+
+  @override
+  Future<HealthBodyBasics> readBodyBasics() async => basics;
 }
 
 void main() {

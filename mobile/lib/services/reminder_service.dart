@@ -36,6 +36,14 @@ class ReminderSettings {
     MealReminder(meal: 'Dinner', on: true, hour: 19, minute: 0),
   ];
 
+  /// What Getting Started turns on: lunch at 2 pm and dinner at 10 pm, each only if that meal
+  /// is not logged yet. Times can be changed in Profile.
+  static const gettingStarted = ReminderSettings(enabled: true, meals: [
+    MealReminder(meal: 'Breakfast', on: false, hour: 8, minute: 0),
+    MealReminder(meal: 'Lunch', on: true, hour: 14, minute: 0),
+    MealReminder(meal: 'Dinner', on: true, hour: 22, minute: 0),
+  ]);
+
   final bool enabled;
   final List<MealReminder> meals;
 
@@ -58,14 +66,23 @@ class ReminderSettings {
   }
 }
 
-/// A notification to repeat every day at this time.
+/// A notification every day at this time, except on a day the meal is already logged.
 class DailyReminder {
-  const DailyReminder({required this.id, required this.body, required this.hour, required this.minute});
+  const DailyReminder({
+    required this.id,
+    required this.body,
+    required this.hour,
+    required this.minute,
+    this.skipToday = false,
+  });
 
   final int id;
   final String body;
   final int hour;
   final int minute;
+
+  /// The meal is already logged today, so today's reminder is not sent.
+  final bool skipToday;
 }
 
 abstract class ReminderScheduler {
@@ -106,26 +123,33 @@ class LocalNotificationReminders implements ReminderScheduler {
     return await android?.requestNotificationsPermission() ?? false;
   }
 
+  /// How many days ahead reminders are set. Each is a single notification, not a repeating one,
+  /// so a day whose meal is logged can be left out; the app sets them again whenever it opens or
+  /// a meal is logged or removed.
+  static const daysAhead = 14;
+
   @override
   Future<void> replaceAll(List<DailyReminder> reminders) async {
     await _prepare();
     await _plugin.cancelAll();
     final now = tz.TZDateTime.now(tz.local);
     for (final reminder in reminders) {
-      var next = tz.TZDateTime(tz.local, now.year, now.month, now.day, reminder.hour, reminder.minute);
-      if (!next.isAfter(now)) next = next.add(const Duration(days: 1));
-      await _plugin.zonedSchedule(
-        id: reminder.id,
-        title: 'Miqdar',
-        body: reminder.body,
-        scheduledDate: next,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails('meal_reminders', 'Meal reminders'),
-          iOS: DarwinNotificationDetails(),
-        ),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-      );
+      for (var day = 0; day < daysAhead; day++) {
+        if (day == 0 && reminder.skipToday) continue;
+        final at = tz.TZDateTime(tz.local, now.year, now.month, now.day + day, reminder.hour, reminder.minute);
+        if (!at.isAfter(now)) continue;
+        await _plugin.zonedSchedule(
+          id: reminder.id * 100 + day,
+          title: 'Miqdar',
+          body: reminder.body,
+          scheduledDate: at,
+          notificationDetails: const NotificationDetails(
+            android: AndroidNotificationDetails('meal_reminders', 'Meal reminders'),
+            iOS: DarwinNotificationDetails(),
+          ),
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
     }
   }
 }

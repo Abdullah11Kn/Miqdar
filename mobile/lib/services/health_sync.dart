@@ -20,6 +20,22 @@ abstract class HealthSync {
 
   /// Blood sugar from meter and sensor apps.
   Future<List<GlucoseReading>> readGlucose(DateTime since);
+
+  /// What Apple Health already knows about the person, to start the profile from. Any part may
+  /// be missing; the user still confirms every value.
+  Future<HealthBodyBasics> readBodyBasics();
+}
+
+/// Sex, birth year, height and the latest weight from Apple Health. Null where Health has nothing.
+class HealthBodyBasics {
+  const HealthBodyBasics({this.sex, this.birthYear, this.heightCm, this.weightKg});
+
+  final BodySex? sex;
+  final int? birthYear;
+  final double? heightCm;
+  final double? weightKg;
+
+  bool get isEmpty => sex == null && birthYear == null && heightCm == null && weightKg == null;
 }
 
 /// HealthKit on iOS and Health Connect on Android, through the health package. Every call swallows
@@ -33,7 +49,13 @@ class PlatformHealthSync implements HealthSync {
     HealthDataType.WATER,
     HealthDataType.WEIGHT,
   ];
-  static const _readTypes = [HealthDataType.WEIGHT, HealthDataType.BLOOD_GLUCOSE];
+  static const _readTypes = [
+    HealthDataType.WEIGHT,
+    HealthDataType.BLOOD_GLUCOSE,
+    HealthDataType.HEIGHT,
+    HealthDataType.GENDER,
+    HealthDataType.BIRTH_DATE,
+  ];
 
   Future<void> _ready() async {
     if (_configured) return;
@@ -177,4 +199,28 @@ class PlatformHealthSync implements HealthSync {
               fromHealth: true,
             ),
       ];
+
+  @override
+  Future<HealthBodyBasics> readBodyBasics() async {
+    final now = DateTime.now();
+    double? latest(List<HealthDataPoint> points) {
+      final known = [for (final p in points) if (_value(p) != null && _value(p)! > 0) p]
+        ..sort((a, b) => a.dateFrom.compareTo(b.dateFrom));
+      return known.isEmpty ? null : _value(known.last);
+    }
+
+    // Apple Health stores sex as 1 female, 2 male (0 not set, 3 other), and birth date in seconds.
+    final sexCode = latest(await _read(HealthDataType.GENDER, now.subtract(const Duration(days: 1))));
+    final born = latest(await _read(HealthDataType.BIRTH_DATE, now.subtract(const Duration(days: 1))));
+    final heightM = latest(await _read(HealthDataType.HEIGHT, DateTime(now.year - 30)));
+    final weight = latest(await _read(HealthDataType.WEIGHT, DateTime(now.year - 3)));
+    final birthYear = born == null ? null : DateTime.fromMillisecondsSinceEpoch((born * 1000).round()).year;
+    final height = heightM == null ? null : (heightM < 3 ? heightM * 100 : heightM);
+    return HealthBodyBasics(
+      sex: switch (sexCode?.round()) { 1 => BodySex.female, 2 => BodySex.male, _ => null },
+      birthYear: birthYear != null && birthYear > 1900 && birthYear <= now.year ? birthYear : null,
+      heightCm: height != null && height >= 100 && height <= 250 ? height : null,
+      weightKg: weight != null && weight >= 20 && weight <= 300 ? weight : null,
+    );
+  }
 }

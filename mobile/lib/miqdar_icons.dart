@@ -79,4 +79,18 @@ abstract final class MiqdarIcons {
   static const favorite = IconData(0xe87e, fontFamily: _font);
   static const documentScanner = IconData(0xe5fa, fontFamily: _font);
   static const monitorHeart = IconData(0xeaa2, fontFamily: _font);
+  static const chair = IconData(0xefed, fontFamily: _font);
+  static const directionsWalk = IconData(0xe536, fontFamily: _font, matchTextDirection: true);
+  static const directionsRun = IconData(0xe566, fontFamily: _font, matchTextDirection: true);
+  static const fitnessCenter = IconData(0xeb43, fontFamily: _font);
+  static const construction = IconData(0xea3c, fontFamily: _font);
+  static const trendingDown = IconData(0xe8e3, fontFamily: _font, matchTextDirection: true);
+  static const trendingFlat = IconData(0xe8e4, fontFamily: _font, matchTextDirection: true);
+  static const trendingUp = IconData(0xe8e5, fontFamily: _font, matchTextDirection: true);
+  static const male = IconData(0xe58e, fontFamily: _font);
+  static const female = IconData(0xe590, fontFamily: _font);
+  static const cake = IconData(0xe7e9, fontFamily: _font);
+  static const height = IconData(0xea16, fontFamily: _font);
+  static const monitorWeight = IconData(0xf039, fontFamily: _font);
+  static const pregnantWoman = IconData(0xf5f1, fontFamily: _font);
 }

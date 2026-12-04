@@ -270,6 +270,10 @@ class HomeScreen extends StatelessWidget {
                 limits: controller.alertContextFor(null),
               ),
             ],
+            if (controller.offersGettingStarted && controller.isToday(controller.selectedDate)) ...[
+              const SizedBox(height: 16),
+              const _SetGoalCard(),
+            ],
             const SizedBox(height: 16),
             _WaterCard(day: controller.selectedDate),
             if (controller.isToday(controller.selectedDate) && controller.adaptiveGoalOffer != null) ...[
@@ -1115,6 +1119,36 @@ class _WaterCard extends StatelessWidget {
 
 
 /// A calorie goal learned from real intake and weight. Nothing changes unless the user accepts.
+/// After Skip in Getting Started: an invitation to finish it, until the goal is set.
+class _SetGoalCard extends StatelessWidget {
+  const _SetGoalCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final c = context.mq;
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(s.tr('Set your daily goal', 'حدّد هدفك اليومي'), style: MiqdarType.titleCard.copyWith(color: c.ink)),
+        const SizedBox(height: 6),
+        Text(
+          s.tr('A few quick questions, about a minute, and Miqdar works out your calories, protein, carbs and fat.',
+              'بضعة أسئلة سريعة، نحو دقيقة، ويحسب مقدار سعراتك والبروتين والكربوهيدرات والدهون.'),
+          style: MiqdarType.body.copyWith(color: c.inkMuted),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const GettingStartedFlow(firstRun: true, fromHome: true)),
+          ),
+          child: Text(s.tr('Start', 'ابدأ')),
+        ),
+      ]),
+    );
+  }
+}
+
 class _AdaptiveGoalCard extends StatelessWidget {
   const _AdaptiveGoalCard({required this.offer});
 
