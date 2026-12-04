@@ -14,6 +14,8 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$project_dir"
+command -v flutter >/dev/null || export PATH="/opt/homebrew/bin:$HOME/development/flutter/bin:$PATH"
+command -v flutter >/dev/null || { echo "[!] flutter is not installed or not on PATH."; exit 1; }
 upload=1
 tests=1
 for arg in "$@"; do
@@ -94,10 +96,26 @@ cat > "$work/export.plist" <<EOF
 </dict>
 </plist>
 EOF
-flutter build ipa --release --no-pub --build-number="$build_number" --dart-define-from-file="$work/defines.json" \
-  --export-options-plist="$work/export.plist" 2>&1 | tail -15 || true
+# Flutter writes the settings, then Xcode archives with -allowProvisioningUpdates so it can register the
+# app and make the profiles itself, and so its own signing errors are shown (flutter build ipa hides them).
+flutter build ios --release --config-only --no-pub --build-number="$build_number" \
+  --dart-define-from-file="$work/defines.json" >/dev/null
 archive="build/ios/archive/Runner.xcarchive"
-[[ -d "$archive" ]] || { echo "[!] The archive was not made; see the lines above."; exit 1; }
+if ! xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Release \
+      -destination 'generic/platform=iOS' -archivePath "$archive" archive -allowProvisioningUpdates \
+      DEVELOPMENT_TEAM="$team" > "$work/archive.log" 2>&1; then
+  grep -E "error: |\*\* ARCHIVE" "$work/archive.log" | sort -u | head -20
+  if grep -q "Program License Agreement" "$work/archive.log"; then
+    echo "[!] The team's account holder must accept Apple's new agreement: developer.apple.com > Account."
+  fi
+  echo "[!] The archive was not made."; exit 1
+fi
+[[ -d "$archive" ]] || { echo "[!] The archive was not made; see build/ios/archive."; exit 1; }
+if [[ $upload -eq 0 ]]; then
+  xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$work/export.plist" \
+    -exportPath build/ios/ipa -allowProvisioningUpdates > "$work/export.log" 2>&1 \
+    || { grep -E "error" "$work/export.log" | head -10; echo "[!] The .ipa could not be exported."; exit 1; }
+fi
 
 echo "[5/6] No key inside the app"
 app_bin="$archive/Products/Applications/Runner.app"

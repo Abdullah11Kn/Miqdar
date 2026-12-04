@@ -13,7 +13,8 @@ says how long Apple usually takes.
 - The app has a privacy manifest (`mobile/ios/Runner/PrivacyInfo.xcprivacy`) and a public privacy
   policy ([PRIVACY_POLICY.md](PRIVACY_POLICY.md)).
 - Sign in with Apple works and is optional. Delete Account is in Profile, as Apple requires.
-- The test-only buttons (Skip on the body profile, Load Test Data) are hidden in release builds.
+- The test-only button Load Test Data is hidden in release builds. Skip in Getting Started is shown in
+  every build on purpose, so expo visitors can go straight into the app.
 - `./release_testflight.sh --no-upload` was run with signing off: analyze, the tests, the archive and
   the key check all passed (build 135).
 
@@ -67,7 +68,8 @@ App Store Connect → Miqdar → TestFlight → **Test Information**. Paste:
 
 > Miqdar works with our kitchen scale (a Raspberry Pi with a load cell and camera), which the reviewer
 > will not have. Everything else works without it:
-> - Welcome → Get Started, fill in the body profile, then Add Meal → Take a Photo (or "No Time to
+> - Welcome → Get Started answers a few questions, one a page, and shows the daily goal (or Skip),
+>   then Add Meal → Take a Photo (or "No Time to
 >   Weigh?" to describe a meal in words). The app names the food and estimates its nutrition.
 > - Welcome → "Try with Sample Data" shows a filled diary without entering anything.
 > - Profile → Showcase Scenarios opens ready-made sample diaries (everyday use, diabetes, Ramadan).
