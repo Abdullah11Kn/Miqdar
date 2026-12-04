@@ -30,7 +30,7 @@ Apple ID → Sign Out, then Sign In. A team without "(Personal Team)" in its nam
 | Field | Value |
 |---|---|
 | Platforms | iOS |
-| Name | Miqdar (if taken: Miqdar Scale, or Miqdar مقدار) |
+| Name | MiqdarApp (created 2026-12-05 on the publishing team) |
 | Primary language | English (U.S.) |
 | Bundle ID | `sa.edu.kfu.miqdarMobile` (if it is not in the list, run step 3 once with `--no-upload`; Xcode registers it) |
 | SKU | `miqdar-1` |
