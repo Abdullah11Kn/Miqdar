@@ -17,7 +17,7 @@ const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, de
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.stack || String(e)));
 page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.text()); });
-await page.goto(pathToFileURL(join(here, 'dist', 'Miqdar-Expo.html')).href + '?still=0' + (process.env.Q ? '&' + process.env.Q : ''));
+await page.goto(pathToFileURL(join(here, 'dist', process.env.PAGE ?? 'Miqdar-Expo.html')).href + '?still=0' + (process.env.Q ? '&' + process.env.Q : ''));
 try {
   await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
 } catch (e) {

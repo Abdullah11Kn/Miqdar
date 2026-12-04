@@ -1,6 +1,7 @@
 // Renders the loop to an MP4, frame by frame, as a backup that plays in any video player or on a TV.
 // The live page is sharper and smoother; use the video only if the page cannot run on the expo computer.
-// Usage: node tools/render_video.mjs [fps=30] [width=1080]   → dist/Miqdar-Expo-<width>x<height>-<fps>fps.mp4
+// Usage: node tools/render_video.mjs [fps=30] [width=1080] [page=Miqdar-Expo.html]
+//   → dist/<page name>-<width>x<height>-<fps>fps.mp4
 // Needs ffmpeg (brew install ffmpeg) and Google Chrome.
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
@@ -11,14 +12,15 @@ const here = dirname(dirname(fileURLToPath(import.meta.url)));
 const fps = Number(process.argv[2] ?? 30);
 const width = Number(process.argv[3] ?? 1080);
 const height = Math.round((width * 1920) / 1080);
-const out = join(here, 'dist', `Miqdar-Expo-${width}x${height}-${fps}fps.mp4`);
+const pageName = process.argv[4] ?? 'Miqdar-Expo.html';
+const out = join(here, 'dist', `${pageName.replace('.html', '')}-${width}x${height}-${fps}fps.mp4`);
 
 const browser = await chromium.launch({
   executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
 });
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 }, deviceScaleFactor: width / 1080 });
-await page.goto(pathToFileURL(join(here, 'dist', 'Miqdar-Expo.html')).href + '?still=0');
+await page.goto(pathToFileURL(join(here, 'dist', pageName)).href + '?still=0');
 await page.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 60000 });
 const loop = await page.evaluate(() => window.miqdar.LOOP);
 

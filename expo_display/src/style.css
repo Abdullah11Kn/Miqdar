@@ -250,3 +250,7 @@ body.debug #debug { display: block; }
 }
 #start small { color: #9d9d9d; font-size: 16px; }
 body.ask-start #start { display: flex; }
+
+/* ---------------- films: one shows at a time */
+.film { position: absolute; inset: 0; display: none; }
+.film.on { display: block; }

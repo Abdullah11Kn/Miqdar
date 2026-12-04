@@ -1,8 +1,14 @@
 # The expo display
 
-A 100-second product film that loops forever on a 27-inch monitor standing upright beside the scale, for people
-walking past. Everything in it is drawn live in 3D: the Miqdar scale itself, built from photos of the real one, a
-pomegranate, and the logo. It does not copy the app's screens. The code is in `expo_display/`.
+Two product films that loop on a 27-inch monitor standing upright beside the scale, for people walking past.
+Everything in them is drawn live in 3D: the Miqdar scale itself, built from photos of the real one, the food, and the
+logo. They do not copy the app's screens. The code is in `expo_display/`.
+
+- **Film 1** (100 s, black): the scale revealed, its parts, and a pomegranate weighed, seen and understood.
+- **Film 2** (92 s, white): a banana and a biscuit, a plate built food by food, a phone linked from anywhere, and
+  a day of reminders told by the arm's shadow.
+- **Both**, one after the other (192 s): the switch from black to white catches the eye on its own. Use this at
+  the expo unless one film is wanted.
 
 ## Running it at the expo
 
@@ -10,25 +16,25 @@ pomegranate, and the logo. It does not copy the app's screens. The code is in `e
 Then run:
 
 ```bash
-./expo_display/run_display.sh
+./expo_display/run_display.sh both     # or 2 for film 2 alone, or nothing for film 1
 ```
 
 It opens the display in its own Chrome window and keeps the Mac and screens awake for 12 hours. Drag the
 window to the upright monitor, then click it (or press F) for full screen.
 
-**From another computer (a Windows PC, for example):** copy `expo_display/dist/Miqdar-Expo.html` and
-`Start-Miqdar-Expo.bat` (beside it) to a USB stick. On the PC, put the monitor in portrait (Display settings → Orientation),
-then double-click `Start-Miqdar-Expo.bat`. It opens full screen in Chrome, or Edge if there is no Chrome. Or
+**From another computer (a Windows PC, for example):** copy the page and its launcher from `expo_display/dist/` to a USB
+stick: `Miqdar-Expo-Both.html` with `Start-Miqdar-Expo-Both.bat` (or `-2` for film 2, or no suffix for film 1). On the PC, put the monitor in portrait (Display settings → Orientation),
+then double-click the `.bat`. It opens full screen in Chrome, or Edge if there is no Chrome. Or
 open the `.html` file in Chrome and press F. It needs no internet and no installing. Set the PC never to turn
 off the screen.
 
-**If the page cannot run:** the same film as a video, `expo_display/dist/Miqdar-Expo-1080x1920-30fps.mp4`,
-plays in any player set to repeat, or from a USB stick on a TV.
+**If the page cannot run:** the same films as videos, `expo_display/dist/Miqdar-Expo-1080x1920-30fps.mp4` (film 1)
+and `Miqdar-Expo-2-1080x1920-30fps.mp4` (film 2), play in any player set to repeat, or from a USB stick on a TV.
 
-Keys while it runs: Space pauses, ← and → move 2 s, 1 to 9 jump to an act, D shows the time and frame rate,
+Keys while it runs: Space pauses, ← and → move 2 s, 1 to 9 jump to an act (with both films, film 1's acts), D shows the time and frame rate,
 F goes full screen. The mouse pointer is hidden over the display.
 
-## What it shows
+## Film 1: what it shows
 
 | Seconds | Act |
 |---|---|
@@ -48,6 +54,25 @@ use those grams. "About 3 seconds" is what was measured on the iPhone (2.8 and 3
 illustration of the warning; the 45 g limit is Miqdar's suggested per-meal carb number. The hardware names are
 the real parts.
 
+## Film 2: what it shows
+
+| Seconds | Act |
+|---|---|
+| 0 to 8 | Out of black into a white room: a banana and a stack of orange-cream biscuits float. "أيّهما فيه سعراتٌ أكثر؟" / "Which one has more calories?" |
+| 8 to 23 | The camera cranes down with the banana onto the scale: 185 g, the flash, Analyzing, 107 kcal. Then the biscuits: 34 g, 146 kcal. |
+| 23 to 31 | To one side, coins drop into two columns, one coin for each 10 kcal in 100 g: 58 for the banana, 429 for the biscuit. "الحجم يخدع. الغرام لا." / "Size fools the eye. Grams don't." |
+| 31 to 50 | Kabsa rice pours grain by grain onto the plate, then a chicken piece, then salad. Each time a green ring fills round the plate ("recorded after 5 seconds at rest") and the scale weighs only what was added. Done: one plate, three foods, one Gemini request. |
+| 50 to 64 | The touchscreen shows Link a Phone with its code; a phone scans it and links; then the phone rises far away on a green line, the plate's weight still live on it. "Then use the scale from any network." |
+| 64 to 80 | From above, an hour dial round the scale; the sun goes round from 06:00 to 23:00 and the arm's shadow is the clock's hand. Breakfast logged; at 14:00 a reminder, because lunch is not logged; at 22:00 no reminder, because dinner is. |
+| 80 to 92 | The logo in black and green over the turning scale. "جرّبه الآن", "Try it now. Put your food on the scale." Fade to black. |
+
+**Its numbers.** The banana (185 g, 107 kcal, 2026-11-15) and the orange-flavoured biscuit (34 g, 146 kcal,
+2026-11-05) are real readings from the real scale, analysed by Gemini. The banana's other values are not on record, so
+its touchscreen shows only its calories. 58 and 429 kcal in 100 g are worked out from those readings (57.8 and 429.4),
+and "more than 7 times" is their ratio (7.4). The plate's weights (200 g, +120 g, +40 g) are examples of how additions
+are weighed, and it shows no calories. The reminder times are the app's (lunch 2 pm, dinner 10 pm, only if that meal
+is not logged). The QR on the screens looks like one but holds no link, so a visitor's phone does nothing with it.
+
 ## How it is made
 
 - `src/models.js`: the scale (body extruded from its side profile, the sloped front with the touchscreen, the
@@ -57,17 +82,25 @@ the real parts.
 - `src/world.js`: the studio lights, the camera moves, the seeds' flights, everything placed from the time `t`.
 - `src/overlay.js` and `src/style.css`: the type, in Thmanyah, with lines rising out of masks.
 - Every shared moment is named in `K` in `src/anim.js`. To change a timing, change it there.
+- Film 2 is in `src/film2/`: `anim2.js` (its moments, `K2`, and its readings), `models2.js` (banana, biscuits, rice
+  grain by grain, chicken, salad, coins, phone), `phone2.js` (the phone's screen), `world2.js`, `overlay2.js` and
+  `style2.css`. It reuses the scale, its touchscreen and the logo from film 1.
+- `src/main.js` plays one film or both; each built page says which (`dist/Miqdar-Expo.html`, `-2.html`, `-Both.html`),
+  and `?film=1`, `2` or `both` overrides it.
 
-Drawing cost on Abdullah's M1 Mac: about 6 to 10 ms a frame at 1440 × 2560 and 8 to 18 ms at 4K (60 frames a
+Drawing cost on Abdullah's M1 Mac: film 1 about 6 to 10 ms a frame at 1440 × 2560 and 8 to 18 ms at 4K; film 2
+about 4 to 10 ms at 1440 × 2560 and 8 to 17 ms at 4K, the most while the rice pours (60 frames a
 second needs under 16.7 ms). A post-processing chain (bloom, film grain in the GPU) cost about 20 ms more, so the
 vignette and grain are done in the page instead.
 
 ```bash
 cd expo_display
 npm install                                       # once: three.js, esbuild, playwright-core
-node tools/build.mjs                              # builds dist/Miqdar-Expo.html (needs the Thmanyah fonts installed)
-node tools/screenshots.mjs <folder> 46 57 68.5    # pictures of chosen seconds, to check without watching
-node tools/render_video.mjs 30 1080               # the MP4 (about 15 minutes; 60 1440 for a sharper, longer one)
+node tools/build.mjs                              # builds the three pages in dist/ (needs the Thmanyah fonts installed)
+node tools/screenshots.mjs <folder> 46 57 68.5    # pictures of chosen seconds of film 1, to check without watching
+PAGE=Miqdar-Expo-2.html node tools/screenshots.mjs <folder> 12 44   # the same for film 2
+node tools/render_video.mjs 30 1080               # film 1's MP4 (about 15 minutes; 60 1440 for a sharper, longer one)
+node tools/render_video.mjs 30 1080 Miqdar-Expo-2.html   # film 2's
 ```
 
 ## Rules

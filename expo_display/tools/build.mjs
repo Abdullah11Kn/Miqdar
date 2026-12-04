@@ -39,16 +39,21 @@ const result = await build({
   legalComments: 'none',
 });
 const js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const css = readFileSync(join(here, 'src', 'style.css'), 'utf8');
-const html = readFileSync(join(here, 'src', 'index.html'), 'utf8')
+const css = readFileSync(join(here, 'src', 'style.css'), 'utf8') + '\n' + readFileSync(join(here, 'src', 'film2', 'style2.css'), 'utf8');
+const page = readFileSync(join(here, 'src', 'index.html'), 'utf8')
   .replace('/*FONTS*/', () => fontCss)
   .replace('/*STYLE*/', () => css)
   .replace('/*SCRIPT*/', () => js);
 
 mkdirSync(join(here, 'dist'), { recursive: true });
-const out = join(here, 'dist', 'Miqdar-Expo.html');
-writeFileSync(out, html);
-// The Windows launcher goes beside the page, with Windows line endings.
-const bat = readFileSync(join(here, 'tools', 'Start-Miqdar-Expo.bat'), 'utf8').replace(/\r?\n/g, '\r\n');
-writeFileSync(join(here, 'dist', 'Start-Miqdar-Expo.bat'), bat);
-console.log(`Built ${out} (${(statSync(out).size / 1e6).toFixed(1)} MB)`);
+// Three pages, the same code: film 1 (black), film 2 (white), and both one after the other.
+const PAGES = [['Miqdar-Expo.html', '1'], ['Miqdar-Expo-2.html', '2'], ['Miqdar-Expo-Both.html', 'both']];
+const batTemplate = readFileSync(join(here, 'tools', 'Start-Miqdar-Expo.bat'), 'utf8');
+for (const [name, film] of PAGES) {
+  const out = join(here, 'dist', name);
+  writeFileSync(out, page.replace('/*FILM*/', film));
+  // Each page gets its Windows launcher beside it, with Windows line endings.
+  const batName = name.replace('Miqdar-Expo', 'Start-Miqdar-Expo').replace('.html', '.bat');
+  writeFileSync(join(here, 'dist', batName), batTemplate.replaceAll('Miqdar-Expo.html', name).replace(/\r?\n/g, '\r\n'));
+  console.log(`Built ${out} (${(statSync(out).size / 1e6).toFixed(1)} MB)`);
+}

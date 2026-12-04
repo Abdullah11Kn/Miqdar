@@ -3,21 +3,21 @@
 import { LOGO } from './logo_paths.js';
 import { K, READING, lerp, seg, prog, env, ease, reading } from './anim.js';
 
-const h = (tag, cls, html = '', parent) => {
+export const h = (tag, cls, html = '', parent) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (html) e.innerHTML = html;
   if (parent) parent.appendChild(e);
   return e;
 };
-const vis = (e, on) => { e.style.visibility = on ? 'visible' : 'hidden'; };
-const fadeEl = (e, o, tf = '') => {
+export const vis = (e, on) => { e.style.visibility = on ? 'visible' : 'hidden'; };
+export const fadeEl = (e, o, tf = '') => {
   e.style.opacity = o.toFixed(3);
   vis(e, o > 0.002);
   if (tf !== null) e.style.transform = tf;
 };
 
-function wordmark(parent, cls) {
+export function wordmark(parent, cls) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', `0 0 ${LOGO.wordmarkWidth} ${LOGO.wordmarkHeight}`);
   svg.setAttribute('class', cls);
@@ -35,7 +35,7 @@ function wordmark(parent, cls) {
  * A block of lines that rise into place one after another, and leave the same way.
  * lines: [[className, html], ...]. Returns update(t, tin, tout).
  */
-function block(parent, cls, lines, stagger = 0.14) {
+export function block(parent, cls, lines, stagger = 0.14) {
   const root = h('div', `block ${cls}`, '', parent);
   const spans = lines.map(([c, html]) => h('span', '', html, h('div', `ln ${c}`, '', root)));
   return (t, tin, tout) => {
@@ -51,7 +51,7 @@ function block(parent, cls, lines, stagger = 0.14) {
 }
 
 /** A number in fixed-width digit cells, so a changing weight does not jitter. */
-function locked(parent, cls) {
+export function locked(parent, cls) {
   const e = h('span', `locked ${cls}`, '', parent);
   let last = null;
   return (n) => {

@@ -9,6 +9,29 @@ const C = {
 const UI = "'Thmanyah Sans'";
 const DISPLAY = "'Thmanyah Serif Display'";
 
+/**
+ * A QR-like pattern: real finder and timing patterns, with random modules in between, so it reads as a QR at a glance
+ * but links to nothing if someone at the expo points a phone at the monitor.
+ */
+export const QR = (() => {
+  const n = 29;
+  let seed = 12345;
+  const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const m = Array.from({ length: n }, () => Array.from({ length: n }, () => r() > 0.52));
+  const finder = (ox, oy) => {
+    for (let y = -1; y <= 7; y++) for (let x = -1; x <= 7; x++) {
+      const X = ox + x;
+      const Y = oy + y;
+      if (X < 0 || Y < 0 || X >= n || Y >= n) continue;
+      const ring = Math.max(Math.abs(x - 3), Math.abs(y - 3));
+      m[Y][X] = ring === 3 || ring <= 1;
+    }
+  };
+  finder(0, 0); finder(n - 7, 0); finder(0, n - 7);
+  for (let i = 8; i < n - 8; i++) { m[6][i] = i % 2 === 0; m[i][6] = i % 2 === 0; }
+  return m;
+})();
+
 export function createScreen(renderer) {
   const W = 640;
   const H = 480;
@@ -91,7 +114,8 @@ export function createScreen(renderer) {
       text(W / 2, 148, `${r.kcal} kcal`, 48, C.ink, 'center', true);
       text(W / 2, 192, `${r.grams} g  ·  Gemini estimate`, 17, C.accent, 'center', true);
       const tiles = [['Carbs', r.carbs, C.carbs], ['Protein', r.protein, C.protein], ['Fat', r.fat, C.fat], ['Sugar', r.sugar, C.sugar]];
-      tiles.forEach(([lab, val, dc], i) => {
+      // Film 2's banana has only its calories on record: draw no tiles rather than invent values.
+      if (r.carbs != null) tiles.forEach(([lab, val, dc], i) => {
         const x0 = M + (i % 2) * 306;
         const y0 = 214 + Math.floor(i / 2) * 72;
         round(x0, y0, x0 + 294, y0 + 64, 12, C.surface);
@@ -101,6 +125,32 @@ export function createScreen(renderer) {
       });
       button(M, 300, 'Review on Phone', 'secondary', 20);
       button(312, W - M, 'Save to Diary', 'main', 24);
+    } else if (s.screen === 'link') {
+      // app.py's link screen: the QR on a white card, the steps beside it.
+      const size = 248;
+      const top = 74;
+      const left = M;
+      round(left, top, left + size, top + size, 16, C.ink);
+      const n = QR.length;
+      const cell = Math.floor((size - 32) / n);
+      const sx = left + (size - cell * n) / 2;
+      const sy = top + (size - cell * n) / 2;
+      g.fillStyle = C.bg;
+      QR.forEach((row, ry) => row.forEach((on, rx) => { if (on) g.fillRect((sx + rx * cell) * S, (sy + ry * cell) * S, (cell - 1) * S, (cell - 1) * S); }));
+      const x = left + size + 24;
+      let lines;
+      if (s.linked) {
+        round(x, 82, x + 12, 94, 6, C.primary);
+        text(x + 22, 88, 'A phone is linked', 24, C.ink, 'w', true, DISPLAY);
+        lines = ['It works from any network.', 'To use another phone,', 'scan this code with it:', 'the new phone takes over.'];
+      } else {
+        text(x, 88, 'Link your phone', 26, C.ink, 'w', true, DISPLAY);
+        lines = ['1. Open Miqdar on your phone', '2. Tap "Scale not connected"', '3. Link a Scale, then scan', 'Works from any network.'];
+      }
+      lines.forEach((l, i) => text(x, 136 + i * 30, l, 17, i === 3 && !s.linked ? C.muted : C.ink, 'w'));
+      text(x, 270, 'Or type', 14, C.muted, 'w');
+      text(x, 294, 'miqdar-1  4F7K2 9QXT8', 19, C.ink, 'w', true);
+      button(M, W - M, 'Back', 'main', 22);
     }
     tex.needsUpdate = true;
   }
