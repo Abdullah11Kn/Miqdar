@@ -137,6 +137,6 @@
 #overlay2 .cta2 .ar { font-size: 52px; }
 #overlay2 .cta2 .en { font-size: 36px; color: var(--muted2); }
 
-#overlay2 .wscrim { left: 0; right: 0; bottom: 0; height: 760px; background: linear-gradient(to bottom, rgba(208,205,195,0), rgba(208,205,195,.88) 36%, rgb(206,203,193) 72%); }
+#overlay2 .wscrim { left: 0; right: 0; bottom: 0; height: 760px; background: linear-gradient(to bottom, rgba(201,205,209,0), rgba(201,205,209,.88) 36%, rgb(199,203,207) 72%); }
 #overlay2 .now { width: 30px; height: 30px; border-radius: 50%; background: var(--green2); box-shadow: 0 0 0 8px rgba(34,168,98,.18); }
 #overlay2 .clock .d:nth-child(3) { width: 0.34em; }

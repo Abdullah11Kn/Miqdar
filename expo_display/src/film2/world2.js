@@ -13,7 +13,7 @@ import { createPhoneScreen } from './phone2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
-const L = Object.fromEntries(Object.entries({ sun: 2.4, env: 0.55, hemi: 0.3, sky: 1.2, exp: 1.0, glow: 0.16, paper: '#b3afa4' })
+const L = Object.fromEntries(Object.entries({ sun: 2.4, env: 0.55, hemi: 0.3, sky: 1.2, exp: 1.0, glow: 0.16, paper: '#adb0b2' })
   .map(([k, v]) => [k, q.has(k) ? (typeof v === 'string' ? `#${q.get(k)}` : Number(q.get(k))) : v]));
 
 export const X0 = 6.6;      // where the calorie columns stand, to the right of the scale

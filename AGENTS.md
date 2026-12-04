@@ -251,6 +251,12 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
+### 2026-12-04: Expo films: no white burst on the plate; neutral grey studio; cable to the side (commit pending)
+- Decided: Abdullah saw a white circle in the middle of the plate in film 2, and found the background too creamy.
+- Changed: the plate's top is now a flat disc of its own beside the turned rim (a lathe's centre point shaded as a white burst), and has no print-line bump (it shimmered seen from above). Film 2's studio is a neutral light grey (`paper` #adb0b2; it renders at about #bfc4c8 to #cbcfd3) and the fade under the plate's numbers matches it. The cable leaves the back socket and runs out to the side, so it no longer rises behind the scale across the headline in shots from the front.
+- Tested: film 2 frames at 4, 15, 35.4, 44.5, 70 and 86 s looked at; background pixels read.
+- Not tested / risks: the 60 fps renders were running at the time of this entry.
+
 ### 2026-12-04: Expo film 2 on a warm grey studio; the arm's head as in the photo (commit 2045a19)
 - Decided: Abdullah said the white background still made the scale hard to see, and the camera head's angle was not like the real one (he sent a close side photo of the arm).
 - Changed: film 2's cyclorama is now a warm light grey (`paper` #b3afa4, self-lit `glow` 0.16; it renders at about #cdcabe to #e5e2d5), as white products are shot, so the ivory scale keeps its edges; the fade under the plate's numbers is that grey, not white. The arm's head follows the photo: above the post its back rises at a slant to a peak, its top slopes down to a short tip, its underside rises gently; a dark camera module sits flat under it with the lens aimed at the plate (`ARM` in `models.js`; `SCALE.camera` moved with it). `?side` gives a side view of the arm in film 2 for checks.

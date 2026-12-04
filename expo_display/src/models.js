@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { SVGLoader } from 'three/examples/jsm/loaders/SVGLoader.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { LOGO } from './logo_paths.js';
 import { rng } from './anim.js';
 
@@ -146,9 +147,17 @@ export function buildScale(screenTexture) {
   panel.castShadow = panel.receiveShadow = true;
 
   // Plate: a thin disc with a chamfered edge, on a short post that shows as a gap beneath it.
-  const pprof = [[0, PLATE_T], [0.715, PLATE_T], [0.74, PLATE_T - 0.016], [0.74, 0.008], [0.73, 0], [0, 0]]
+  // The rim is turned (a lathe); the top is a flat disc of its own, because a lathe's centre point shades badly.
+  const pprof = [[0.69, PLATE_T], [0.715, PLATE_T], [0.74, PLATE_T - 0.016], [0.74, 0.008], [0.73, 0], [0.05, 0]]
     .map(([r, y]) => new THREE.Vector2(r, y));
-  const plate = new THREE.Mesh(new THREE.LatheGeometry(pprof, 128), pla);
+  const plateGeo = mergeGeometries([
+    new THREE.LatheGeometry(pprof, 128).toNonIndexed(),
+    new THREE.CircleGeometry(0.6905, 128).rotateX(-Math.PI / 2).translate(0, PLATE_T, 0).toNonIndexed(),
+  ]);
+  // the plate is smooth: no print lines, which shimmer on a disc seen from above
+  const plateMat = pla.clone();
+  plateMat.bumpMap = null;
+  const plate = new THREE.Mesh(plateGeo, plateMat);
   plate.castShadow = plate.receiveShadow = true;
   const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, STUB, 32), pla);
   stub.position.y = -STUB / 2;
@@ -237,7 +246,8 @@ export function buildScale(screenTexture) {
   back.add(rocker, socket);
 
   // The power cable, out of the socket and away across the table.
-  const cablePts = [[-0.22, 0.14, ZB - 0.05], [-0.3, 0.1, ZB - 0.25], [-0.45, 0.03, ZB - 0.6], [-1.0, 0.03, ZB - 1.3], [-2.2, 0.03, ZB - 2.0]]
+  // out to the side, so it never runs up behind the scale in a shot from the front
+  const cablePts = [[-0.22, 0.14, ZB - 0.05], [-0.32, 0.06, ZB - 0.2], [-0.8, 0.02, ZB - 0.32], [-1.7, 0.02, ZB - 0.25], [-3.2, 0.02, ZB - 0.1]]
     .map((p) => new THREE.Vector3(...p));
   const cable = new THREE.Mesh(
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 80, 0.02, 10),
