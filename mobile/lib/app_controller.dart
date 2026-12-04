@@ -15,6 +15,7 @@ import 'models/body_profile.dart';
 import 'models/adaptive_goal.dart';
 import 'models/diabetes.dart';
 import 'models/daily_limits.dart';
+import 'models/scale_live.dart';
 import 'models/glucose.dart';
 import 'models/water.dart';
 import 'models/weekly_summary.dart';
@@ -838,20 +839,20 @@ class MiqdarController extends ChangeNotifier {
     if (!scaleDevice.paired || _scalePollInFlight) return;
     _scalePollInFlight = true;
     try {
-      final data = await apiService.getScaleLive();
-      if (data.containsKey('live_weight_g')) {
+      final live = await apiService.getScaleLive();
+      if (live.hasReading) {
         final previous = scaleDevice;
         final wasOffline = !previous.online;
         scaleDevice = previous.copyWith(
-          liveWeightG: (data['live_weight_g'] as num).toDouble(),
-          isStable: data['is_stable'] as bool? ?? true,
+          liveWeightG: live.weightG,
+          isStable: live.isStable,
           online: true,
           lastSeen: DateTime.now(),
-          simulated: data['mode'] == 'simulated',
-          autoCapture: data['auto_capture'] as bool? ?? false,
-          captureState: data['capture_state'] as String? ?? 'idle',
-          sensorError: data['sensor_error'] as String?,
-          clearSensorError: data['sensor_error'] == null,
+          simulated: live.simulated,
+          autoCapture: live.autoCapture,
+          captureState: live.captureState,
+          sensorError: live.sensorError,
+          clearSensorError: live.sensorError == null,
         );
         _scaleFailures = 0;
         final hadIssue = scaleConnectionIssue != null;
@@ -862,16 +863,16 @@ class MiqdarController extends ChangeNotifier {
         if (wasOffline) unawaited(checkServer());
 
         if (scaleDevice.captureState != 'idle') apiService.gemini.warmUp();
-        final bootId = data['boot_id'] as String?;
+        final bootId = live.bootId;
         final restarted = _scaleBootId != null && bootId != null && bootId != _scaleBootId;
         if (bootId != null) _scaleBootId = bootId;
-        if (restarted && scalePlate != null && scalePlate!.isOpen && data['plate'] == null) {
+        if (restarted && scalePlate != null && scalePlate!.isOpen && live.plate == null) {
           plateLostToRestart = true;
         }
-        final plateChanged = await _followPlate(data['plate'] as Map<String, dynamic>?);
-        await _followCancelRequest(data['cancel_request'] as String?);
-        final newCapture = await _followLatestCapture(data['latest_capture']);
-        await _followSaveRequest(data['save_request'] as String?);
+        final plateChanged = await _followPlate(live.plate);
+        await _followCancelRequest(live.cancelRequest);
+        final newCapture = await _followLatestCapture(live.latestCapture);
+        await _followSaveRequest(live.saveRequest);
         final wasCounting = _autoAddHeldSince != null;
         _watchAdditions();
         if (wasCounting || _autoAddHeldSince != null ||
@@ -1062,8 +1063,7 @@ class MiqdarController extends ChangeNotifier {
   }
 
   /// Keeps the phone's copy in step with the scale, and picks up a finished plate.
-  Future<bool> _followPlate(Map<String, dynamic>? json) async {
-    final plate = json == null ? null : ScalePlate.fromJson(json);
+  Future<bool> _followPlate(ScalePlate? plate) async {
     final changed = plate?.plateId != scalePlate?.plateId ||
         plate?.finished != scalePlate?.finished ||
         plate?.steps.length != scalePlate?.steps.length ||
@@ -1574,12 +1574,10 @@ class MiqdarController extends ChangeNotifier {
   }
 
   /// Picks up captures started anywhere: the scale's button, auto-capture or this phone.
-  Future<bool> _followLatestCapture(Object? summary) async {
-    if (summary is! Map<String, dynamic>) return false;
-    final eventId = summary['event_id'] as String?;
-    if (eventId == null || eventId == _lastSeenCaptureEventId) return false;
-    final ageS = (summary['age_s'] as num?)?.toDouble() ?? 0;
-    if (_lastSeenCaptureEventId == null && ageS > _staleCaptureAgeS) {
+  Future<bool> _followLatestCapture(CaptureSummary? summary) async {
+    final eventId = summary?.eventId;
+    if (summary == null || eventId == null || eventId == _lastSeenCaptureEventId) return false;
+    if (_lastSeenCaptureEventId == null && summary.ageS > _staleCaptureAgeS) {
       _lastSeenCaptureEventId = eventId;
       return false;
     }

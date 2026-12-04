@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/food_catalog.dart';
 import '../models/nutrition.dart';
+import '../models/scale_live.dart';
 import 'cloud_scale.dart';
 import 'gemini_service.dart';
 import 'open_food_facts.dart';
@@ -359,11 +360,11 @@ class ApiService {
     return reply.body!;
   }
 
-  /// Fetches real-time telemetry from physical scale (/scale/live).
-  Future<Map<String, dynamic>> getScaleLive() async {
+  /// The scale's live status (/scale/live).
+  Future<ScaleLive> getScaleLive() async {
     final reply = await scale.live();
     if (!reply.ok) throw ApiException(_describeScaleFailure(reply));
-    return reply.body!;
+    return ScaleLive.fromJson(reply.body!);
   }
 
   /// The full last capture, photo included. /scale/live only carries its summary.
@@ -468,7 +469,7 @@ class ApiService {
   }
 
   /// add, finish, undo or cancel on the scale's mixed plate. Returns the plate, or null for none.
-  Future<Map<String, dynamic>?> plateAction(String action) async {
+  Future<ScalePlate?> plateAction(String action) async {
     final ScaleReply reply;
     try {
       reply = await scale.post('/scale/plate/$action', {}, timeout: captureTimeout);
@@ -478,7 +479,8 @@ class ApiService {
     final body = reply.body;
     if (body == null) throw RecognitionException('SERVER_UNREACHABLE', _describeScaleFailure(reply));
     if (reply.status != 200) throw recognitionExceptionFromJson(body, fallbackStatus: reply.status);
-    return body['plate'] as Map<String, dynamic>?;
+    final plate = body['plate'];
+    return plate is Map<String, dynamic> ? ScalePlate.fromJson(plate) : null;
   }
 
   Future<Uint8List> getPlatePhoto(int step) async {
