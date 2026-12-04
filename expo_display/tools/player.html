@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar">
+<head>
+<meta charset="utf-8">
+<title>Miqdar · مقدار</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+  #hint { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff;
+          font: 22px system-ui, sans-serif; background: rgba(0,0,0,.5); cursor: pointer; }
+</style>
+</head>
+<body>
+<video id="v" muted playsinline preload="auto"></video>
+<div id="hint">Click to start full screen (F also works)</div>
+<script>
+// Plays the rendered films one after the other, forever. The videos sit beside this page.
+const FILMS = /*FILMS*/;
+const v = document.getElementById('v');
+let i = 0;
+const play = () => { v.src = FILMS[i % FILMS.length]; v.play().catch(() => {}); };
+v.addEventListener('ended', () => { i++; play(); });
+v.addEventListener('error', () => { i++; setTimeout(play, 500); });
+play();
+const full = () => document.documentElement.requestFullscreen().catch(() => {});
+const hint = document.getElementById('hint');
+hint.addEventListener('click', () => { hint.remove(); full(); });
+setTimeout(() => hint.remove(), 10000);
+addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') full(); if (e.key === ' ') (v.paused ? v.play() : v.pause()); });
+const wake = () => navigator.wakeLock?.request('screen').catch(() => {});
+wake();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+</script>
+</body>
+</html>

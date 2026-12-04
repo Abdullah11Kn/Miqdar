@@ -26,7 +26,7 @@ try {
   process.exit(1);
 }
 for (const t of list) {
-  await page.evaluate((t) => window.miqdar.draw(t), t);
+  await page.evaluate(([t, n]) => window.miqdar.draw(t, { samples: n }), [t, Number(process.env.SAMPLES ?? 1)]);
   await page.screenshot({ path: join(out, `t${String(t.toFixed(1)).padStart(5, '0')}.png`) });
 }
 await browser.close();

@@ -6,12 +6,14 @@ import { buildScale, buildLogo, SCALE } from '../models.js';
 import { createScreen } from '../screen.js';
 import { STAGE_W, STAGE_H, lerp, seg, prog, env, ease, reading, track } from '../anim.js';
 import { K2, BANANA, BISCUIT, PER100, PLATE, hourAt } from './anim2.js';
-import { buildBanana, buildBiscuits, buildRice, buildChicken, buildSalad, buildCoins, buildPhone, contactShadow, canvasTex } from './models2.js';
+import { loadScan, loadStudio } from '../assets.js';
+import { createCinema, domeSamples, discSamples, lensShift } from '../cinema.js';
+import { buildBiscuits, buildRice, buildChicken, buildSalad, buildCoins, buildPhone, contactShadow, canvasTex } from './models2.js';
 import { createPhoneScreen } from './phone2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
-const L = Object.fromEntries(Object.entries({ sun: 3.0, env: 0.6, hemi: 0.3 })
+const L = Object.fromEntries(Object.entries({ sun: 2.6, env: 0.55, hemi: 0.3, sky: 1.5, exp: 1.08 })
   .map(([k, v]) => [k, q.has(k) ? Number(q.get(k)) : v]));
 
 export const X0 = 6.6;      // where the calorie columns stand, to the right of the scale
@@ -19,36 +21,75 @@ const INK = '#111312';
 const GREEN = '#22A862';
 
 export async function createWorld2(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setClearColor(0x000000, 0);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setClearColor(0xf2f1ee, 1);
+  renderer.toneMappingExposure = L.exp;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  const cam = new THREE.PerspectiveCamera(30, STAGE_W / STAGE_H, 0.05, 120);
+  // Lit and reflected by a real photo studio, captured as light (Poly Haven, CC0).
+  scene.environment = await loadStudio(renderer, 'studio');
+  const cam = new THREE.PerspectiveCamera(30, STAGE_W / STAGE_H, 0.05, 160);
   scene.add(cam);
 
-  // ---------------- the white room: no floor drawn, only the shadows on it
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ color: '#2a2620', opacity: 0.16 }));
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
+  // ---------------- the white studio: a floor that curves up into the wall, as in a photo studio (a cyclorama)
+  const cyc = (() => {
+    const pts = [];
+    const back = -9;
+    const r = 6;
+    pts.push(new THREE.Vector2(60, 0));
+    pts.push(new THREE.Vector2(back + r, 0));
+    for (let i = 1; i < 24; i++) { const a = (i / 24) * Math.PI / 2; pts.push(new THREE.Vector2(back + r - Math.sin(a) * r, r - Math.cos(a) * r)); }
+    pts.push(new THREE.Vector2(back, r));
+    pts.push(new THREE.Vector2(back, 60));
+    // sweep the profile (z, y) across x
+    const shape = new THREE.Shape(pts.map((p) => new THREE.Vector2(p.x, p.y)));
+    const curve = pts;
+    const g = new THREE.BufferGeometry();
+    const pos = [];
+    const idx = [];
+    const xs = [-70, 70];
+    curve.forEach((p) => xs.forEach((x) => pos.push(x, p.y, p.x)));
+    for (let i = 0; i < curve.length - 1; i++) {
+      const a = i * 2;
+      idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    void shape;
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#eeedea', roughness: 0.92, metalness: 0, side: THREE.DoubleSide }));
+    m.receiveShadow = true;
+    return m;
+  })();
+  scene.add(cyc);
+  const floor = cyc;
+  // The key: a big softbox. In film-quality renders it moves across its size for soft shadows.
   const sun = new THREE.DirectionalLight('#ffffff', L.sun);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  sun.shadow.radius = 5;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = 4;
   sun.shadow.blurSamples = 12;
   const sc0 = sun.shadow.camera;
-  sc0.near = 0.5; sc0.far = 60;
+  sc0.near = 0.5; sc0.far = 80;
   scene.add(sun, sun.target);
   const hemi = new THREE.HemisphereLight('#ffffff', '#e9e4dc', L.hemi);
   scene.add(hemi);
+  // The sky: light from the whole studio, from a different direction for each sample, so corners and the ground
+  // under things darken as they do in a room (used only in film-quality renders).
+  const sky = new THREE.DirectionalLight('#ffffff', 0);
+  sky.castShadow = true;
+  sky.shadow.mapSize.set(1536, 1536);
+  sky.shadow.bias = -0.0004;
+  sky.shadow.normalBias = 0.03;
+  sky.shadow.radius = 3;
+  Object.assign(sky.shadow.camera, { near: 0.5, far: 80, left: -8, right: 8, top: 8, bottom: -8 });
+  scene.add(sky, sky.target);
   const flashLight = new THREE.PointLight('#ffffff', 0, 6, 1.5);
   flashLight.position.copy(SCALE.camera).add(V(0, -0.1, 0));
   scene.add(flashLight);
@@ -59,18 +100,33 @@ export async function createWorld2(canvas) {
   scene.add(sc.root);
   // Film 1's x-ray parts stay hidden here.
   [sc.bodyGhost, sc.plateGhost, sc.armGhost, sc.edges, sc.inside.group].forEach((o) => { o.visible = false; });
-  const scaleShadow = contactShadow(1.7, 1.75, 0.42);
+  const scaleShadow = contactShadow(1.7, 1.75, 0.22);
   scaleShadow.position.set(0, 0.002, 0);
   sc.root.add(scaleShadow);
   const plateY = SCALE.top + 0.012 + 0.075;
   const PZ = SCALE.plateZ;
 
   // ---------------- banana and biscuits
-  const banana = buildBanana();
+  const banana = await (async () => {
+    // One banana from a photo-scanned bunch (Poly Haven "Bananas", CC0), lying on its side, its lowest point at 0.
+    const scan = (await loadScan('bananas')).getObjectByName('bananas_a').clone();
+    scan.position.set(0, 0, 0);
+    scan.scale.setScalar(10);
+    const inner = new THREE.Group();
+    inner.add(scan);
+    inner.rotation.y = Math.PI / 2;
+    const group = new THREE.Group();
+    group.add(inner);
+    group.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(group);
+    const c = bb.getCenter(new THREE.Vector3());
+    inner.position.set(-c.x, -bb.min.y, -c.z);
+    return { group, size: bb.getSize(new THREE.Vector3()) };
+  })();
   const biscuits = buildBiscuits();
   scene.add(banana.group, biscuits.group);
-  const bananaShadow = contactShadow(1.0, 0.35, 0.35);
-  const biscuitShadow = contactShadow(0.36, 0.36, 0.4);
+  const bananaShadow = contactShadow(1.0, 0.35, 0.18);
+  const biscuitShadow = contactShadow(0.36, 0.36, 0.2);
   scene.add(bananaShadow, biscuitShadow);
 
   // ---------------- the calorie columns: one coin for each 10 kcal in 100 g
@@ -277,7 +333,6 @@ export async function createWorld2(canvas) {
     sc0.updateProjectionMatrix();
     // Over the dial the cable would read as a clock hand: the arm's shadow is the hand.
     sc.cable.visible = !(t > 64.2 && t < 80.5);
-    floor.material.opacity = day ? lerp(0.16, 0.3, env(t, 64, 65.5, 79, 80.5)) : 0.16;
     scene.environmentIntensity = day ? L.env * lerp(1, 0.8, prog((h - 19) / 4, 0, 1)) : L.env;
 
 
@@ -574,9 +629,47 @@ export async function createWorld2(canvas) {
     renderer.setSize(cssW, cssH, false);
   }
   function render(t) {
+    hemi.intensity = L.hemi;
+    sky.intensity = 0;
     update(t);
     renderer.render(scene, cam);
   }
+
+  // ---------------- film quality: many samples per frame (see cinema.js)
+  const cinema = createCinema(renderer);
+  const blobs = [scaleShadow, bananaShadow, biscuitShadow, colShadowB, colShadowC];
+  function renderFilm(t, n = 32, fps = 30) {
+    const dome = domeSamples(n);
+    const lens = discSamples(n, 2.1);
+    const area = discSamples(n, 4.4);
+    const order = Array.from({ length: n }, (_, i) => (i * 7) % n);   // decorrelate the patterns
+    const shutter = 0.5 / fps;                                        // a 180° shutter
+    cinema.render(scene, cam, n, (i) => {
+      const ts = t + ((i + 0.5) / n - 0.5) * shutter;
+      update(ts);
+      // the softbox: about 1.8 units across at its distance
+      const right = V(1, 0, 0).cross(sun.position.clone().sub(sun.target.position)).normalize();
+      const up2 = sun.position.clone().sub(sun.target.position).normalize().cross(right).normalize();
+      const a = area[order[i]];
+      sun.position.addScaledVector(right, a[0] * 1.8).addScaledVector(up2, a[1] * 1.8);
+      sun.shadow.radius = 1.5;
+      // the room's own light, from all round, with its shadows
+      const d = dome[i];
+      sky.target.position.copy(focus).setY(0);
+      sky.position.copy(sky.target.position).addScaledVector(d, 30);
+      sky.intensity = L.sky * (t >= 64 && t < 80.5 ? 0.85 : 1);
+      hemi.intensity = 0.06;
+      blobs.forEach((b) => { b.material.opacity = 0; });
+      // a real lens: wider for close shots, so the far wall softens
+      // focus on the phone while it is in the shot, otherwise on what the camera looks at
+      const fp = phone.group.visible && t >= K2.phoneIn[0] ? phone.group.position.clone() : focus.clone();
+      const dist = cam.position.distanceTo(fp);
+      lensShift(cam, fp, Math.min(0.16, dist * 0.0075), lens[order[(i + 3) % n]]);
+    });
+    sun.shadow.radius = 4;
+    sky.intensity = 0;
+    hemi.intensity = L.hemi;
+  }
   if (q.has('debug')) window.__w2 = { scene, cam, sc, banana, biscuits, rice, phone };
-  return { render, setSize, screen: info, renderer };
+  return { render, renderFilm, setSize, screen: info, renderer };
 }

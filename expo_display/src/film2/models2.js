@@ -310,20 +310,54 @@ export function buildRice() {
 export function buildChicken() {
   const n = noise2(61);
   const fbm = fbmOf(n);
-  const tex = canvasTex(512, 256, (g, w, h) => {
-    const img = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const f = fbm(x / 40, y / 40);
-      const d = fbm(x / 14 + 9, y / 14);
-      // roast: golden brown, darker where it caught
-      let r = 196 - f * 70; let gg = 116 - f * 60; let b = 52 - f * 30;
-      if (d > 0.62) { const k = Math.min(1, (d - 0.62) * 5); r = r * (1 - k) + 95 * k; gg = gg * (1 - k) + 45 * k; b = b * (1 - k) + 18 * k; }
-      const o = (y * w + x) * 4;
+  const pores = noise2(62);
+  // Roast skin: golden where it faced the heat, deep brown where it caught, fine pores and wrinkles,
+  // shiny where the fat sits (a roughness map), as in a real roast leg.
+  const W = 1024;
+  const H = 512;
+  const colour = canvasTex(W, H, (g) => {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const f = fbm(x / 70, y / 70);
+      const d = fbm(x / 22 + 9, y / 22);
+      const p = pores(x / 3.2, y / 3.2);
+      const top = 1 - y / H;
+      let r = 214 - f * 60 - (1 - top) * 30;
+      let gg = 140 - f * 58 - (1 - top) * 30;
+      let b = 62 - f * 32 - (1 - top) * 12;
+      if (d > 0.58) { const k = Math.min(1, (d - 0.58) * 4); r = r * (1 - k) + 110 * k; gg = gg * (1 - k) + 52 * k; b = b * (1 - k) + 20 * k; }
+      if (d > 0.72) { const k = Math.min(1, (d - 0.72) * 6); r = r * (1 - k) + 62 * k; gg = gg * (1 - k) + 28 * k; b = b * (1 - k) + 12 * k; }
+      const pk = p < 0.25 ? (0.25 - p) * 1.6 : 0;
+      r *= 1 - pk; gg *= 1 - pk; b *= 1 - pk;
+      // spice flecks
+      if (pores(x / 1.4 + 40, y / 1.4) > 0.93) { r *= 0.55; gg *= 0.45; b *= 0.4; }
+      const o = (y * W + x) * 4;
       img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255;
     }
     g.putImageData(img, 0, 0);
   });
-  const mat = new THREE.MeshPhysicalMaterial({ map: tex, bumpMap: tex, bumpScale: 3, roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.25 });
+  const bump = canvasTex(W, H, (g) => {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = 0.55 * fbm(x / 26, y / 26) + 0.3 * pores(x / 3.2, y / 3.2) + 0.15 * fbm(x / 8, y / 4);
+      const o = (y * W + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v * 255; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, false);
+  const rough = canvasTex(W, H, (g) => {
+    const img = g.createImageData(W, H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = 0.25 + 0.5 * fbm(x / 40 + 3, y / 40);
+      const o = (y * W + x) * 4;
+      img.data[o + 1] = v * 255; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, false);
+  const mat = new THREE.MeshPhysicalMaterial({
+    map: colour, bumpMap: bump, bumpScale: 2.4, roughnessMap: rough, roughness: 1,
+    clearcoat: 0.6, clearcoatRoughness: 0.22, sheen: 0.4, sheenColor: '#ffc27a', sheenRoughness: 0.5,
+  });
   const lump = (geo, amt, seed) => {
     const p = geo.attributes.position;
     const v = new THREE.Vector3();
@@ -413,37 +447,94 @@ export function buildCoins(count, color) {
   return m;
 }
 
-// ---------------------------------------------------------------- phone
+// ---------------------------------------------------------------- phone: an iPhone 15 Pro, to its real proportions
+
+function roundedRect(w, h, r) {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0, false);
+  s.lineTo(x + w, y + h - r);
+  s.absarc(x + w - r, y + h - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x + r, y + h);
+  s.absarc(x + r, y + h - r, r, Math.PI / 2, Math.PI, false);
+  s.lineTo(x, y + r);
+  s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5, false);
+  return s;
+}
+/** A flat rounded rectangle with 0..1 UVs across it. */
+function roundedPlane(w, h, r) {
+  const g = new THREE.ShapeGeometry(roundedRect(w, h, r), 24);
+  const p = g.attributes.position;
+  const uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + 0.5, p.getY(i) / h + 0.5);
+  return g;
+}
 
 export function buildPhone(screenTex) {
-  const W = 0.74;
-  const H = 1.52;
-  const D = 0.08;
-  const frame = new THREE.Mesh(
-    new RoundedBoxGeometry(W, H, D, 6, 0.1),
-    new THREE.MeshPhysicalMaterial({ color: '#2a2b2e', metalness: 1, roughness: 0.32, clearcoat: 0.4 }),
-  );
-  const glass = new THREE.Mesh(
-    new RoundedBoxGeometry(W - 0.03, H - 0.03, 0.01, 6, 0.09),
-    new THREE.MeshPhysicalMaterial({ color: '#050505', roughness: 0.05, clearcoat: 1 }),
-  );
-  glass.position.z = D / 2;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, H - 0.08), new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
-  screen.position.z = D / 2 + 0.0062;
-  // rounded corners on the picture itself
-  const alpha = canvasTex(128, 256, (g, w, h) => {
-    g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#fff'; g.beginPath(); g.roundRect(0, 0, w, h, 16); g.fill();
-  }, false);
-  screen.material.alphaMap = alpha;
-  screen.material.transparent = true;
-  const island = new THREE.Mesh(new RoundedBoxGeometry(0.2, 0.055, 0.004, 4, 0.027), new THREE.MeshBasicMaterial({ color: '#000' }));
-  island.position.set(0, H / 2 - 0.1, D / 2 + 0.008);
-  // the camera bump on the back
-  const bump = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.3, 0.03, 4, 0.06), frame.material);
-  bump.position.set(-W / 2 + 0.2, H / 2 - 0.2, -D / 2 - 0.012);
-  const group = new THREE.Group();
-  group.add(frame, glass, screen, island, bump);
+  // 71.6 × 147.6 × 8.25 mm; corners about 10 mm
+  const W = 0.716;
+  const H = 1.476;
+  const D = 0.0825;
+  const R = 0.1;
+  const titanium = new THREE.MeshPhysicalMaterial({ color: '#3d3c3a', metalness: 1, roughness: 0.3, clearcoat: 0.3, clearcoatRoughness: 0.2 });
+  const bevel = 0.012;
+  const frameGeo = new THREE.ExtrudeGeometry(roundedRect(W - bevel * 2, H - bevel * 2, R - bevel), {
+    depth: D - bevel * 2, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 24,
+  });
+  frameGeo.translate(0, 0, -(D - bevel * 2) / 2);
+  const frame = new THREE.Mesh(frameGeo, titanium);
   frame.castShadow = true;
+  frame.receiveShadow = true;
+  // front glass and the display under it
+  const glass = new THREE.Mesh(roundedPlane(W - 0.006, H - 0.006, R - 0.003),
+    new THREE.MeshPhysicalMaterial({ color: '#020202', roughness: 0.02, clearcoat: 1, clearcoatRoughness: 0.02, specularIntensity: 1 }));
+  glass.position.z = D / 2 + 0.0006;
+  const bez = 0.02;
+  const screen = new THREE.Mesh(roundedPlane(W - 0.006 - bez * 2, H - 0.006 - bez * 2, R - 0.003 - bez),
+    new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  screen.position.z = D / 2 + 0.0012;
+  // a faint reflection layer over the display, so the glass reads as glass
+  const sheen = new THREE.Mesh(roundedPlane(W - 0.006, H - 0.006, R - 0.003),
+    new THREE.MeshPhysicalMaterial({ color: '#000', roughness: 0.03, transparent: true, opacity: 0.06, clearcoat: 1, specularIntensity: 1 }));
+  sheen.position.z = D / 2 + 0.0018;
+  const island = new THREE.Mesh(roundedPlane(0.126, 0.037, 0.0185), new THREE.MeshBasicMaterial({ color: '#000' }));
+  island.position.set(0, H / 2 - 0.006 - bez - 0.03, D / 2 + 0.0015);
+  // the back: frosted glass, and the camera plateau with three lenses
+  const back = new THREE.Mesh(roundedPlane(W - 0.006, H - 0.006, R - 0.003),
+    new THREE.MeshPhysicalMaterial({ color: '#2f2f31', roughness: 0.55, clearcoat: 0.4, clearcoatRoughness: 0.5 }));
+  back.rotation.y = Math.PI;
+  back.position.z = -D / 2 - 0.0006;
+  const plateauGeo = new THREE.ExtrudeGeometry(roundedRect(0.37, 0.37, 0.095), { depth: 0.012, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 3, curveSegments: 16 });
+  const plateau = new THREE.Mesh(plateauGeo, new THREE.MeshPhysicalMaterial({ color: '#333335', roughness: 0.2, clearcoat: 1 }));
+  plateau.rotation.y = Math.PI;
+  const pc = new THREE.Vector3(W / 2 - 0.03 - 0.185, H / 2 - 0.03 - 0.185, -D / 2);
+  plateau.position.copy(pc);
+  const lensRing = new THREE.MeshPhysicalMaterial({ color: '#4a4947', metalness: 1, roughness: 0.25 });
+  const lensGlass = new THREE.MeshPhysicalMaterial({ color: '#05070b', roughness: 0.02, clearcoat: 1, iridescence: 0.5, iridescenceIOR: 1.6 });
+  const lenses = new THREE.Group();
+  [[-0.075, 0.075], [-0.075, -0.075], [0.08, 0]].forEach(([x, y]) => {
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.07, 0.03, 48), lensRing);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(pc.x - x, pc.y + y, pc.z - 0.026);
+    const gl = new THREE.Mesh(new THREE.CircleGeometry(0.052, 48), lensGlass);
+    gl.rotation.y = Math.PI;
+    gl.position.set(pc.x - x, pc.y + y, pc.z - 0.042);
+    lenses.add(ring, gl);
+  });
+  const flash = new THREE.Mesh(new THREE.CircleGeometry(0.022, 24), new THREE.MeshPhysicalMaterial({ color: '#f3eee0', roughness: 0.3 }));
+  flash.rotation.y = Math.PI;
+  flash.position.set(pc.x - 0.08, pc.y + 0.12, pc.z - 0.017);
+  // buttons: action and volume on the left, side button on the right
+  const btn = (len, x, y) => {
+    const b = new THREE.Mesh(new RoundedBoxGeometry(0.014, len, 0.03, 3, 0.006), titanium);
+    b.position.set(x, y, 0);
+    return b;
+  };
+  const buttons = [btn(0.07, -W / 2 - 0.004, H / 2 - 0.27), btn(0.11, -W / 2 - 0.004, H / 2 - 0.41), btn(0.11, -W / 2 - 0.004, H / 2 - 0.55), btn(0.16, W / 2 + 0.004, H / 2 - 0.47)];
+  const group = new THREE.Group();
+  group.add(frame, glass, screen, sheen, island, back, plateau, lenses, flash, ...buttons);
   return { group, screen, W, H };
 }

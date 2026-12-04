@@ -8,7 +8,7 @@ const DISPLAY = "'Thmanyah Serif Display'";
 
 export function createPhoneScreen(renderer) {
   const W = 600;
-  const H = 1260;
+  const H = 1280;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -89,6 +89,12 @@ export function createPhoneScreen(renderer) {
         g.fillRect(0, 0, W, H);
       }
     }
+    // the status bar
+    const dark = s.screen !== 'scan';
+    const ink = dark ? '#111312' : '#ffffff';
+    text(70, 52, '9:41', 30, ink, 'left', 700);
+    g.fillStyle = ink;
+    [0, 1, 2, 3].forEach((i) => { g.beginPath(); g.roundRect(500 + i * 11, 60 - 8 - i * 4, 7, 8 + i * 4, 2); g.fill(); });
     tex.needsUpdate = true;
   }
   return { texture: tex, draw };

@@ -1,8 +1,12 @@
 # The expo display
 
 Two product films that loop on a 27-inch monitor standing upright beside the scale, for people walking past.
-Everything in them is drawn live in 3D: the Miqdar scale itself, built from photos of the real one, the food, and the
-logo. They do not copy the app's screens. The code is in `expo_display/`.
+Everything in them is 3D: the Miqdar scale itself, built from photos of the real one, the food (photo-scanned where a
+scan exists), a real-proportion iPhone, and the logo. They do not copy the app's screens. The code is in `expo_display/`.
+
+**For the expo, play the videos.** They are rendered at film quality: each frame is the average of 48 renders, which
+gives soft shadows from large studio lights, a real lens's depth of field, motion blur and light captured from real
+photo studios. The live pages draw the same films once per frame, so their light is harder; keep them as a backup.
 
 - **Film 1** (100 s, black): the scale revealed, its parts, and a pomegranate weighed, seen and understood.
 - **Film 2** (92 s, white): a banana and a biscuit, a plate built food by food, a phone linked from anywhere, and
@@ -16,20 +20,22 @@ logo. They do not copy the app's screens. The code is in `expo_display/`.
 Then run:
 
 ```bash
-./expo_display/run_display.sh both     # or 2 for film 2 alone, or nothing for film 1
+./expo_display/run_display.sh video    # the film-quality videos, both films (best)
+./expo_display/run_display.sh both     # the live pages instead: both, or 2 for film 2 alone, or nothing for film 1
 ```
 
 It opens the display in its own Chrome window and keeps the Mac and screens awake for 12 hours. Drag the
 window to the upright monitor, then click it (or press F) for full screen.
 
-**From another computer (a Windows PC, for example):** copy the page and its launcher from `expo_display/dist/` to a USB
-stick: `Miqdar-Expo-Both.html` with `Start-Miqdar-Expo-Both.bat` (or `-2` for film 2, or no suffix for film 1). On the PC, put the monitor in portrait (Display settings → Orientation),
+**From another computer (a Windows PC, for example):** copy from `expo_display/dist/` to a USB stick
+`Miqdar-Expo-Video.html`, `Start-Miqdar-Expo-Video.bat` and the two videos `Miqdar-Expo-1440x2560-30fps.mp4` and
+`Miqdar-Expo-2-1440x2560-30fps.mp4`, all in one folder. For the live pages instead: `Miqdar-Expo-Both.html` with
+`Start-Miqdar-Expo-Both.bat` (or `-2` for film 2, or no suffix for film 1). On the PC, put the monitor in portrait (Display settings → Orientation),
 then double-click the `.bat`. It opens full screen in Chrome, or Edge if there is no Chrome. Or
 open the `.html` file in Chrome and press F. It needs no internet and no installing. Set the PC never to turn
 off the screen.
 
-**If the page cannot run:** the same films as videos, `expo_display/dist/Miqdar-Expo-1080x1920-30fps.mp4` (film 1)
-and `Miqdar-Expo-2-1080x1920-30fps.mp4` (film 2), play in any player set to repeat, or from a USB stick on a TV.
+**If no browser can run:** the two MP4s play in any video player set to repeat, or from a USB stick on a TV.
 
 Keys while it runs: Space pauses, ← and → move 2 s, 1 to 9 jump to an act (with both films, film 1's acts), D shows the time and frame rate,
 F goes full screen. The mouse pointer is hidden over the display.
@@ -82,6 +88,14 @@ is not logged). The QR on the screens looks like one but holds no link, so a vis
 - `src/world.js`: the studio lights, the camera moves, the seeds' flights, everything placed from the time `t`.
 - `src/overlay.js` and `src/style.css`: the type, in Thmanyah, with lines rising out of masks.
 - Every shared moment is named in `K` in `src/anim.js`. To change a timing, change it there.
+- Real assets in `assets/` (credits in `assets/CREDITS.md`, all CC0 from Poly Haven): the photo-scanned banana and
+  pomegranate, and two photo-studio light captures. `src/assets.js` loads them; the build embeds them in each page.
+- Film quality is `src/cinema.js`: each frame averages many renders, moving the time within a half-frame shutter
+  (motion blur), the camera across a lens (depth of field, focused on what the shot is about), the lights across
+  their size (soft shadows), and in film 2 a sky light round the room (soft shading under things). Each world's
+  `renderFilm(t, n)` sets this up; `window.miqdar.draw(t, { samples: n })` uses it.
+- Film 2's white studio is a real floor that curves up into the wall (a cyclorama), lit by the studio capture and a
+  large softbox.
 - Film 2 is in `src/film2/`: `anim2.js` (its moments, `K2`, and its readings), `models2.js` (banana, biscuits, rice
   grain by grain, chicken, salad, coins, phone), `phone2.js` (the phone's screen), `world2.js`, `overlay2.js` and
   `style2.css`. It reuses the scale, its touchscreen and the logo from film 1.
@@ -99,8 +113,9 @@ npm install                                       # once: three.js, esbuild, pla
 node tools/build.mjs                              # builds the three pages in dist/ (needs the Thmanyah fonts installed)
 node tools/screenshots.mjs <folder> 46 57 68.5    # pictures of chosen seconds of film 1, to check without watching
 PAGE=Miqdar-Expo-2.html node tools/screenshots.mjs <folder> 12 44   # the same for film 2
-node tools/render_video.mjs 30 1080               # film 1's MP4 (about 15 minutes; 60 1440 for a sharper, longer one)
-node tools/render_video.mjs 30 1080 Miqdar-Expo-2.html   # film 2's
+SAMPLES=32 node tools/screenshots.mjs <folder> 46   # pictures in film quality
+SAMPLES=48 node tools/render_video.mjs 30 1440                       # film 1's MP4, film quality (about 45 minutes)
+SAMPLES=48 node tools/render_video.mjs 30 1440 Miqdar-Expo-2.html    # film 2's
 ```
 
 ## Rules

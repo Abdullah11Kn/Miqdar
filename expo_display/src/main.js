@@ -58,7 +58,8 @@ fit();
 
 await document.fonts.ready;
 
-function draw(t) {
+// opts.samples > 1 draws a film-quality frame (soft light, lens, motion blur): for the videos, not live.
+function draw(t, opts = {}) {
   t = ((t % TOTAL) + TOTAL) % TOTAL;
   const f = films.find((x) => t >= x.start && t < x.start + x.loop) ?? films[0];
   if (active !== f) {
@@ -66,7 +67,8 @@ function draw(t) {
     active = f;
   }
   const local = t - f.start;
-  f.world.render(local);
+  if (opts.samples > 1 && f.world.renderFilm) f.world.renderFilm(local, opts.samples, opts.fps ?? 30);
+  else f.world.render(local);
   f.overlay(local, f.world.screen);
   return t;
 }

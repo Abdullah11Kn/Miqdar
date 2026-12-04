@@ -144,7 +144,7 @@ export function createOverlay2(root) {
     // the newest addition, by itself
     const adds = s.added ?? [0, 0, 0];
     let di = -1;
-    if (t >= K2.salad[0]) di = 2; else if (t >= K2.chicken[0]) di = 1; else if (t >= K2.rice[0]) di = 0;
+    if (t >= K2.salad[0] + 0.35) di = 2; else if (t >= K2.chicken[1]) di = 1; else if (t >= K2.rice[0]) di = 0;
     if (di >= 0) delta.innerHTML = `<span class="en">${di ? 'Added' : 'Food 1'}</span><b>${di ? '+' : ''}${adds[di]} g</b><span class="ar">${di ? 'أُضيف' : 'الصنف ١'}</span>`;
     fadeEl(delta, pOn * (t < K2.done ? 1 : 1 - prog(t, K2.done, K2.done + 0.4)), null);
     const restOn = Math.max(...[K2.ring1, K2.ring2, K2.ring3].map(([a, b]) => env(t, a - 0.2, a + 0.2, b, b + 0.4)));
@@ -156,7 +156,7 @@ export function createOverlay2(root) {
       const m = prog(t, K2.done, K2.done + 0.7, ease.inOut);
       fadeEl(c, k * (1 - m), `translateY(${((1 - k) * 24 - m * 30).toFixed(1)}px) scale(${lerp(1, 0.9, m)})`);
     });
-    const dk = prog(t, K2.done + 0.3, K2.done + 1.1, ease.outQuart);
+    const dk = prog(t, K2.done + 0.8, K2.done + 1.6, ease.outQuart);
     fadeEl(doneCard, dk * (1 - prog(t, K2.plateOut[0] - 0.3, K2.plateOut[0] + 0.2)), `translateY(${((1 - dk) * 30).toFixed(1)}px)`);
 
     // link

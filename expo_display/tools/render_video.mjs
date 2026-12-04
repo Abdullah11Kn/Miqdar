@@ -13,6 +13,10 @@ const fps = Number(process.argv[2] ?? 30);
 const width = Number(process.argv[3] ?? 1080);
 const height = Math.round((width * 1920) / 1080);
 const pageName = process.argv[4] ?? 'Miqdar-Expo.html';
+// Film quality: each frame averages this many renders (soft light, lens, motion blur). 1 draws as the live page does.
+const samples = Number(process.env.SAMPLES ?? 32);
+const first = Number(process.env.FROM ?? 0);
+const count = process.env.FRAMES ? Number(process.env.FRAMES) : null;
 const out = join(here, 'dist', `${pageName.replace('.html', '')}-${width}x${height}-${fps}fps.mp4`);
 
 const browser = await chromium.launch({
@@ -29,10 +33,10 @@ const ff = spawn('ffmpeg', [
   '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out,
 ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
-const frames = Math.round(loop * fps);
+const frames = count ?? Math.round(loop * fps) - first;
 const started = Date.now();
 for (let i = 0; i < frames; i++) {
-  await page.evaluate((t) => window.miqdar.draw(t), i / fps);
+  await page.evaluate(([t, n, f]) => window.miqdar.draw(t, { samples: n, fps: f }), [(first + i) / fps, samples, fps]);
   const png = await page.screenshot({ type: 'png' });
   if (!ff.stdin.write(png)) await new Promise((r) => ff.stdin.once('drain', r));
   if (i % (fps * 5) === 0) {

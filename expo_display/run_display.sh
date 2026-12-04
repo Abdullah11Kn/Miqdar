@@ -4,6 +4,7 @@
 #   ./run_display.sh            film 1 (black, the pomegranate)
 #   ./run_display.sh 2          film 2 (white, the banana and the biscuit)
 #   ./run_display.sh both       both, one after the other
+#   ./run_display.sh video      the film-quality videos, both, one after the other (the best for the expo)
 #   add --rebuild to build again first (after changing src/)
 set -e
 cd "$(dirname "$0")"
@@ -13,6 +14,7 @@ for a in "$@"; do
   case "$a" in
     2) PAGE=dist/Miqdar-Expo-2.html ;;
     both) PAGE=dist/Miqdar-Expo-Both.html ;;
+    video) PAGE=dist/Miqdar-Expo-Video.html ;;
     --rebuild) REBUILD=1 ;;
   esac
 done

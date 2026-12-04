@@ -34,7 +34,7 @@ const result = await build({
   format: 'esm',
   target: 'es2022',
   minify: !process.env.DEBUG_BUILD,
-  loader: { '.jpg': 'dataurl' },
+  loader: { '.jpg': 'dataurl', '.bin': 'dataurl', '.hdr': 'dataurl', '.gltf': 'text' },
   write: false,
   legalComments: 'none',
 });
@@ -57,3 +57,9 @@ for (const [name, film] of PAGES) {
   writeFileSync(join(here, 'dist', batName), batTemplate.replaceAll('Miqdar-Expo.html', name).replace(/\r?\n/g, '\r\n'));
   console.log(`Built ${out} (${(statSync(out).size / 1e6).toFixed(1)} MB)`);
 }
+// The video player for the expo: the film-quality renders, both films one after the other. Needs the MP4s beside it
+// (node tools/render_video.mjs).
+const films = JSON.stringify(['Miqdar-Expo-1440x2560-30fps.mp4', 'Miqdar-Expo-2-1440x2560-30fps.mp4']);
+writeFileSync(join(here, 'dist', 'Miqdar-Expo-Video.html'), readFileSync(join(here, 'tools', 'player.html'), 'utf8').replace('/*FILMS*/', films));
+writeFileSync(join(here, 'dist', 'Start-Miqdar-Expo-Video.bat'), batTemplate.replaceAll('Miqdar-Expo.html', 'Miqdar-Expo-Video.html').replace(/\r?\n/g, '\r\n'));
+console.log('Built the video player, Miqdar-Expo-Video.html');

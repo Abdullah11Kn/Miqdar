@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { buildScale, buildPomegranate, buildLogo, SCALE, FRUIT, GREEN } from './models.js';
 import { createScreen } from './screen.js';
+import { loadScan, loadStudio } from './assets.js';
+import { createCinema, discSamples, lensShift } from './cinema.js';
 import { K, READING, STAGE_W, STAGE_H, lerp, seg, prog, env, ease, reading, track, rng } from './anim.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -25,7 +27,10 @@ export async function createWorld(canvas) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  void pmrem;
+  void RoomEnvironment;
+  // A real small photo studio, captured as light (Poly Haven, CC0), for the reflections and the fill.
+  scene.environment = await loadStudio(renderer, 'small');
 
   const cam = new THREE.PerspectiveCamera(32, STAGE_W / STAGE_H, 0.05, 80);
   scene.add(cam);
@@ -69,6 +74,17 @@ export async function createWorld(canvas) {
   const sc = buildScale(screenTex.texture);
   scene.add(sc.root);
   const fruit = buildPomegranate();
+  // The rind is a photo-scanned pomegranate (Poly Haven "Food Pomegranate 01", CC0), sized to the real 211 g one.
+  {
+    const scan = (await loadScan('pomegranate')).clone();
+    const bb = new THREE.Box3().setFromObject(scan);
+    const k = (FRUIT.R * 2) / (bb.max.y - bb.min.y);
+    scan.scale.setScalar(k);
+    scan.position.set(-(bb.min.x + bb.max.x) / 2 * k, -bb.min.y * k - FRUIT.R * 0.9, -(bb.min.z + bb.max.z) / 2 * k);
+    [fruit.rind, fruit.inner, fruit.rim, fruit.membrane].forEach((m) => { m.visible = false; m.userData.keepHidden = true; });
+    fruit.shell.add(scan);
+    scan.traverse((m) => { if (m.isMesh) fruit.shellGhost.geometry = m.geometry.clone().applyMatrix4(new THREE.Matrix4().compose(scan.position, new THREE.Quaternion(), new THREE.Vector3(k, k, k))); });
+  }
   scene.add(fruit.group);
   // The seeds are placed in world space (they leave the fruit), so they live in the scene itself.
   scene.add(fruit.arils);
@@ -147,6 +163,7 @@ export async function createWorld(canvas) {
     { t: 89.0, pos: [-3.9, 3.6, 16.6], target: [0, 1.25, -0.2], fov: 32 },
     { t: 100, pos: [-1.4, 4.0, 17.4], target: [0, 1.25, -0.2], fov: 32, ease: ease.linear },
   ];
+  const currentFocus = new THREE.Vector3();
   function placeCamera(t) {
     const s = track(shots, t);
     cam.position.set(...s.pos);
@@ -156,6 +173,7 @@ export async function createWorld(canvas) {
     if (t >= K.povCut && t < 61) cam.up.set(0, 0, -1);
     else cam.up.set(0, 1, 0);
     cam.lookAt(...s.target);
+    currentFocus.set(...s.target);
     cam.updateMatrixWorld(true);
   }
 
@@ -354,19 +372,20 @@ export async function createWorld(canvas) {
     const fall = ease.in(seg(t, ...K.drop));
     if (t < 89) {
       fruit.group.position.set(0, lerp(restY + 2.4, restY, fall), SCALE.plateZ);
-      fruit.group.rotation.set(0.22, 0.6 + (1 - fall) * 0.8, -0.12);
+      fruit.group.rotation.set(0.04, 0.6 + (1 - fall) * 0.8, -0.03);   // crown up, as it sits on a plate
     } else {
       // on the turning scale
       const a = sc.root.rotation.y;
       fruit.group.position.set(Math.sin(a) * SCALE.plateZ, restY, Math.cos(a) * SCALE.plateZ);
-      fruit.group.rotation.set(0.22, 0.6 + a, -0.12);
+      fruit.group.rotation.set(0.04, 0.6 + a, -0.03);
     }
     fruit.group.updateMatrixWorld(true);
 
     // Rind to glass: only the part you eat is counted.
     const peel = t < 89 ? env(t, ...K.peel, K.knowOut[0], K.knowOut[1]) : 0;
     setOpacity(fruit.shell, 1 - peel);
-    fruit.shellGhost.material.uniforms.uOpacity.value = peel * 0.9;
+    // the glass rind steps back while the seeds make the numbers
+    fruit.shellGhost.material.uniforms.uOpacity.value = peel * 0.9 * (1 - 0.75 * prog(t, K.fly88[0], K.fly88[1]));
     fruit.shellGhost.visible = peel > 0.003;
 
     // Seeds: in the fruit; then the calories; then the nutrients, as bars.
@@ -443,6 +462,38 @@ export async function createWorld(canvas) {
     renderer.render(scene, cam);
   }
 
+  // ---------------- film quality: many samples per frame (see cinema.js)
+  const cinema = createCinema(renderer);
+  function renderFilm(t, n = 32, fps = 30) {
+    const lens = discSamples(n, 2.1);
+    const area = discSamples(n, 4.4);
+    const order = Array.from({ length: n }, (_, i) => (i * 7) % n);
+    const shutter = 0.5 / fps;
+    const lights = [key, rimL, rimR];
+    cinema.render(scene, cam, n, (i) => {
+      update(t + ((i + 0.5) / n - 0.5) * shutter);
+      // the lights are softboxes about a metre across: move each over its face
+      const a = area[order[i]];
+      lights.forEach((l, j) => {
+        const dir = l.position.clone().sub(l.target.position).normalize();
+        const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+        const up = dir.clone().cross(right).normalize();
+        const sgn = j % 2 ? -1 : 1;
+        l.position.addScaledVector(right, a[0] * 1.1 * sgn).addScaledVector(up, a[1] * 1.1);
+      });
+      key.shadow.radius = 1.5;
+      const target = new THREE.Vector3();
+      cam.getWorldDirection(target);
+      // while the seeds form the numbers, focus on them (they fly to 3.3 in front of the camera)
+      if (t >= K.fly88[0] + 0.6 && t < K.knowOut[1]) {
+        currentFocus.copy(cam.position).addScaledVector(target, 3.3);
+      }
+      const focusDist = currentFocus.distanceTo(cam.position);
+      lensShift(cam, currentFocus, Math.min(0.14, focusDist * 0.006), lens[order[(i + 3) % n]]);
+    });
+    key.shadow.radius = 4;
+  }
+
   if (q.has('debug')) window.__w = { fruit, sc, cam, scene };
-  return { render, setSize, screen: screenInfo, renderer };
+  return { render, renderFilm, setSize, screen: screenInfo, renderer };
 }
