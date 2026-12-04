@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../data/food_catalog.dart';
 import '../data/local_database.dart';
 import '../models/body_profile.dart';
+import '../models/daily_limits.dart';
 import '../models/diabetes.dart';
 import '../models/glucose.dart';
 import '../models/nutrition.dart';
@@ -432,16 +433,12 @@ class ShowcaseSeeder {
           .where((m) => m.eatenAt.toLocal().isBefore(eveningOf))
           .map((m) => m.nutrients)
           .fold<NutritionValues>(_n(0, 0, 0, 0, 0, 0, 0, 0), _add);
+      final limits = DailyLimits.of(goals: goals, diabetes: settings, profile: profile);
       final result = AlertService().evaluate(
         currentTotals: dayBefore,
         incoming: kunafa.nutrients,
-        goals: goals.copyWith(sugar: freeSugarLimitG(goals.calories, diabetes: true)),
-        context: AlertContext(
-          hasDiabetes: true,
-          weightGoal: profile.goal,
-          mealCarbLimitG: settings.snackCarbsG,
-          dayCarbLimitG: settings.dayCarbLimit(),
-        ),
+        goals: limits.limitGoals,
+        context: limits.contextFor('Snack'),
         incomingWeightG: 120,
       );
       await db.saveAlerts([

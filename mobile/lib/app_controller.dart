@@ -14,6 +14,7 @@ import 'l10n/strings.dart';
 import 'models/body_profile.dart';
 import 'models/adaptive_goal.dart';
 import 'models/diabetes.dart';
+import 'models/daily_limits.dart';
 import 'models/glucose.dart';
 import 'models/water.dart';
 import 'models/weekly_summary.dart';
@@ -755,13 +756,17 @@ class MiqdarController extends ChangeNotifier {
 
   NutritionValues get todayTotals => totalsForDate(today);
 
-  /// Who the person is, for the red warnings and bars: diabetes mode, weight goal and carb numbers.
-  AlertContext alertContextFor(String? mealType) => AlertContext(
-        hasDiabetes: diabetes.hasDiabetes,
-        weightGoal: bodyProfile?.goal,
-        mealCarbLimitG: mealType == null ? null : diabetes.carbTargetFor(mealType),
-        dayCarbLimitG: diabetes.dayCarbLimit(mainMeals: ramadanMode ? 2 : 3),
+  /// Which limits apply to this person today. Every screen, warning and summary asks this.
+  DailyLimits get limits => DailyLimits.of(
+        goals: goals,
+        diabetes: diabetes,
+        profile: bodyProfile,
+        kidneyDisease: healthProfile.conditions.contains('kidney_disease'),
+        ramadanMode: ramadanMode,
       );
+
+  /// Who the person is, for the red warnings and bars: diabetes mode, weight goal and carb numbers.
+  AlertContext alertContextFor(String? mealType) => limits.contextFor(mealType);
 
   NutritionValues get selectedDateTotals => totalsForDate(selectedDate);
 
@@ -2171,12 +2176,7 @@ class MiqdarController extends ChangeNotifier {
   bool get fasting => ramadanMode;
 
   /// Why no carb number is suggested to this user, or null when one can be.
-  CarbAdviceBlock? get carbBlock => carbAdviceBlock(
-        diabetes,
-        profile: bodyProfile,
-        kidneyDisease: healthProfile.conditions.contains('kidney_disease'),
-        fasting: fasting,
-      );
+  CarbAdviceBlock? get carbBlock => limits.carbBlock;
 
   /// The starting point the app can offer, or null when the care team should set it.
   ({double meal, double snack})? get suggestedCarbPlan =>
@@ -2202,17 +2202,10 @@ class MiqdarController extends ChangeNotifier {
 
   /// The daily free-sugar limit in use: in diabetes mode Miqdar's stricter number or the user's own,
   /// once chosen; otherwise the sugar goal.
-  double get sugarLimitG {
-    if (!diabetes.hasDiabetes) return goals.sugar;
-    return switch (diabetes.sugarSource) {
-      SugarLimitSource.recommended => freeSugarLimitG(goals.calories, diabetes: true),
-      SugarLimitSource.own => diabetes.ownSugarLimitG ?? goals.sugar,
-      SugarLimitSource.general => goals.sugar,
-    };
-  }
+  double get sugarLimitG => limits.sugarLimitG;
 
   /// The goals the red warnings and bars check against.
-  NutritionGoals get limitGoals => goals.copyWith(sugar: sugarLimitG);
+  NutritionGoals get limitGoals => limits.limitGoals;
 
   Future<void> useRecommendedSugarLimit() =>
       updateDiabetes(diabetes.copyWith(sugarSource: SugarLimitSource.recommended));
@@ -2226,10 +2219,7 @@ class MiqdarController extends ChangeNotifier {
 
   /// The planned carbs for a meal. A suggestion stops applying once it would no longer be offered;
   /// numbers from a doctor always apply.
-  double? carbTargetFor(String mealType) {
-    if (diabetes.source == CarbPlanSource.suggested && carbBlock != null) return null;
-    return diabetes.carbTargetFor(mealType);
-  }
+  double? carbTargetFor(String mealType) => limits.mealCarbsFor(mealType);
 
   /// The doctor's report for the last [days] diary days, worked out from the user's own numbers.
   DoctorReport doctorReport(int days, {required bool isAr}) => buildDoctorReport(

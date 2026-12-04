@@ -195,6 +195,32 @@ void main() {
       expect(controller.carbTargetFor('Lunch'), isNull);
     });
 
+    test('a suggestion that stops applying stops driving the red warning and the day bar too', () async {
+      await controller.updateDiabetes(_type2);
+      await controller.useSuggestedCarbs();
+      expect(controller.alertContextFor('Lunch').mealCarbLimitG, 45);
+      expect(controller.alertContextFor(null).dayCarbLimitG, 45 * 3 + 15);
+
+      controller.healthProfile = controller.healthProfile.copyWith(conditions: ['kidney_disease']);
+      expect(controller.carbTargetFor('Lunch'), isNull);
+      expect(controller.alertContextFor('Lunch').mealCarbLimitG, isNull);
+      expect(controller.alertContextFor(null).dayCarbLimitG, isNull);
+    });
+
+    test('in Ramadan a suggested carb number warns nowhere, a doctor number still does', () async {
+      await controller.updateDiabetes(_type2);
+      await controller.useSuggestedCarbs();
+      controller.ramadanPeriods = [(start: DateTime.now().subtract(const Duration(days: 2)), end: null)];
+      expect(controller.ramadanMode, isTrue);
+      expect(controller.carbTargetFor('Iftar'), isNull);
+      expect(controller.alertContextFor('Iftar').mealCarbLimitG, isNull);
+      expect(controller.alertContextFor(null).dayCarbLimitG, isNull);
+
+      await controller.setDoctorCarbs(meal: 50, snack: 15);
+      expect(controller.alertContextFor('Iftar').mealCarbLimitG, 50);
+      expect(controller.alertContextFor(null).dayCarbLimitG, 50 * 2 + 15);
+    });
+
     test('is kept on the phone and restored', () async {
       await controller.updateDiabetes(_type2.copyWith(mealCarbsG: 50, source: CarbPlanSource.doctor));
       final raw = await controller.localDatabase.getSetting('diabetes');
