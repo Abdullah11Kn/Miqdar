@@ -193,7 +193,7 @@ class LocalDatabase {
       final root = await getDatabasesPath();
       _database = await openDatabase(
         p.join(root, fileName),
-        version: 12,
+        version: 13,
         onCreate: (db, _) async {
           await db.execute('''
             CREATE TABLE goals(
@@ -227,6 +227,7 @@ class LocalDatabase {
           await _addPieceCountColumns(db);
           await _createWaterTable(db);
           await _createGlucoseTable(db);
+          await _addVerificationStatusColumn(db);
         },
         onUpgrade: (db, oldVersion, _) async {
           if (oldVersion < 2) await _createHealthProfileTable(db);
@@ -240,6 +241,10 @@ class LocalDatabase {
           if (oldVersion < 10) await _addPieceCountColumns(db);
           if (oldVersion < 11) await _createWaterTable(db);
           if (oldVersion < 12) await _createGlucoseTable(db);
+          if (oldVersion < 13) {
+            await _addVerificationStatusColumn(db);
+            await _backfillVerificationStatus(db);
+          }
         },
       );
       await _seedGoals();
@@ -380,7 +385,50 @@ class LocalDatabase {
     await db.execute("ALTER TABLE meals ADD COLUMN piece_unit TEXT NOT NULL DEFAULT 'piece'");
   }
 
+  /// The meal's values label (database v13). Before it, the label was guessed from the first food's
+  /// id on every load, so a plate with a Gemini food after a food-list food, or a food entered by
+  /// hand, came back as typical values.
+  static Future<void> _addVerificationStatusColumn(Database db) =>
+      db.execute('ALTER TABLE meals ADD COLUMN verification_status TEXT');
+
+  /// Gives meals saved before v13 the label they were saved with, as far as it can be known: a plate
+  /// takes the same rule as [RecognitionResult.forPlate] from its stored foods, a single food the
+  /// rule from its id.
+  static Future<void> _backfillVerificationStatus(Database db) async {
+    final meals = await db.query('meals', columns: ['id', 'food_id']);
+    final items = await db.query('meal_items',
+        columns: ['meal_id', 'verification_status'], orderBy: 'meal_id, position');
+    final itemStatuses = <String, List<String>>{};
+    for (final row in items) {
+      (itemStatuses[row['meal_id'] as String] ??= []).add(row['verification_status'] as String);
+    }
+    final batch = db.batch();
+    for (final row in meals) {
+      final id = row['id'] as String;
+      final statuses = itemStatuses[id];
+      final status = statuses == null || statuses.isEmpty
+          ? statusFromFoodId(row['food_id'] as String? ?? '')
+          : statuses.contains(aiEstimateStatus)
+              ? aiEstimateStatus
+              : statuses.first;
+      batch.update('meals', {'verification_status': status}, where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
+  /// The label a food's id implies, for meals saved before the label was stored.
+  @visibleForTesting
+  static String statusFromFoodId(String foodId) {
+    if (foodId.startsWith(barcodeFoodIdPrefix)) return barcodeStatus;
+    if (foodId.startsWith(labelFoodIdPrefix)) return labelStatus;
+    if (foodId.startsWith(aiFoodIdPrefix)) return aiEstimateStatus;
+    if (foodId.startsWith('custom_') || foodId.startsWith('custom-')) return 'user_entered';
+    if (foodId == 'food_dates_medjool') return 'verified_official_record';
+    return 'reference_seed';
+  }
+
   static Map<String, Object?> _mealStateColumns(MealEntry meal) => {
+        'verification_status': meal.verificationStatus,
         'piece_count': meal.pieceCount,
         'piece_unit': meal.pieceUnit.name,
         'is_favourite': meal.favourite ? 1 : 0,
@@ -563,15 +611,8 @@ class LocalDatabase {
             )
           : null,
       basisPer100g: weightG > 0 ? nutrients.scaledBy(100.0 / weightG) : nutrients,
-      verificationStatus: (row['food_id'] as String).startsWith(barcodeFoodIdPrefix)
-          ? barcodeStatus
-          : (row['food_id'] as String).startsWith(labelFoodIdPrefix)
-          ? labelStatus
-          : (row['food_id'] as String).startsWith(aiFoodIdPrefix)
-          ? aiEstimateStatus
-          : ((row['food_id'] as String) == 'food_dates_medjool'
-              ? 'verified_official_record'
-              : 'reference_seed'),
+      verificationStatus:
+          row['verification_status'] as String? ?? statusFromFoodId(row['food_id'] as String),
     );
   }
 
