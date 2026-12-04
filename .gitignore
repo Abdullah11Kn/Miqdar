@@ -63,3 +63,7 @@ mobile/assets/fonts/thmanyah/
 photos/*.jpg
 tunnel_url.txt
 
+
+# Expo display: packages, and the built page (it embeds the Thmanyah fonts, which must not be uploaded)
+expo_display/node_modules/
+expo_display/dist/

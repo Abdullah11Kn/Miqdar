@@ -1,0 +1,16 @@
+{
+  "name": "miqdar-expo-display",
+  "private": true,
+  "type": "module",
+  "description": "Miqdar's looping display for a vertical monitor at the expo",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "shots": "node tools/screenshots.mjs",
+    "video": "node tools/render_video.mjs"
+  },
+  "dependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.2",
+    "three": "0.187.0"
+  }
+}
