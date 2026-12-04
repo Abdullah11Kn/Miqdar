@@ -114,7 +114,8 @@ node tools/build.mjs                              # builds the three pages in di
 node tools/screenshots.mjs <folder> 46 57 68.5    # pictures of chosen seconds of film 1, to check without watching
 PAGE=Miqdar-Expo-2.html node tools/screenshots.mjs <folder> 12 44   # the same for film 2
 SAMPLES=32 node tools/screenshots.mjs <folder> 46   # pictures in film quality
-SAMPLES=48 node tools/render_video.mjs 30 1440                       # film 1's MP4, film quality (about 45 minutes)
+SAMPLES=48 node tools/render_video.mjs 30 1440                       # film 1's MP4, film quality (about 45 minutes;
+                                                                     # frames go to dist/frames-*; run again to resume)
 SAMPLES=48 node tools/render_video.mjs 30 1440 Miqdar-Expo-2.html    # film 2's
 ```
 
