@@ -251,7 +251,7 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
-### 2026-12-04: Expo film 2 on a warm grey studio; the arm's head as in the photo (commit pending)
+### 2026-12-04: Expo film 2 on a warm grey studio; the arm's head as in the photo (commit 2045a19)
 - Decided: Abdullah said the white background still made the scale hard to see, and the camera head's angle was not like the real one (he sent a close side photo of the arm).
 - Changed: film 2's cyclorama is now a warm light grey (`paper` #b3afa4, self-lit `glow` 0.16; it renders at about #cdcabe to #e5e2d5), as white products are shot, so the ivory scale keeps its edges; the fade under the plate's numbers is that grey, not white. The arm's head follows the photo: above the post its back rises at a slant to a peak, its top slopes down to a short tip, its underside rises gently; a dark camera module sits flat under it with the lens aimed at the plate (`ARM` in `models.js`; `SCALE.camera` moved with it). `?side` gives a side view of the arm in film 2 for checks.
 - Tested: film-quality frames of film 2 at 4, 15, 44.5 and 86 s, pixel values of the background read, a side view of the head compared with the photo; film 1 at 25, 46, 57 and 93 s.
