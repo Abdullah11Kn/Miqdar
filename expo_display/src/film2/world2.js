@@ -8,12 +8,12 @@ import { STAGE_W, STAGE_H, lerp, seg, prog, env, ease, reading, track } from '..
 import { K2, BANANA, BISCUIT, PER100, PLATE, hourAt } from './anim2.js';
 import { loadScan, loadStudio } from '../assets.js';
 import { createCinema, domeSamples, discSamples, lensShift } from '../cinema.js';
-import { buildBiscuits, buildRice, buildChicken, buildSalad, buildCoins, buildPhone, contactShadow, canvasTex } from './models2.js';
+import { buildBiscuits, buildCoins, buildPhone, contactShadow, canvasTex } from './models2.js';
 import { createPhoneScreen } from './phone2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
-const L = Object.fromEntries(Object.entries({ sun: 2.6, env: 0.55, hemi: 0.3, sky: 1.5, exp: 1.08 })
+const L = Object.fromEntries(Object.entries({ sun: 2.4, env: 0.55, hemi: 0.3, sky: 1.2, exp: 1.0, glow: 0.42 })
   .map(([k, v]) => [k, q.has(k) ? Number(q.get(k)) : v]));
 
 export const X0 = 6.6;      // where the calorie columns stand, to the right of the scale
@@ -61,7 +61,11 @@ export async function createWorld2(canvas) {
     g.setIndex(idx);
     g.computeVertexNormals();
     void shape;
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#eeedea', roughness: 0.92, metalness: 0, side: THREE.DoubleSide }));
+    // A white paper sweep, partly self-lit as a lit studio backdrop is, so it reads white, not grey, and still
+    // takes the soft shadows.
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+      color: '#f4f3ef', roughness: 0.95, metalness: 0, side: THREE.DoubleSide, emissive: '#fbfaf7', emissiveIntensity: L.glow,
+    }));
     m.receiveShadow = true;
     return m;
   })();
@@ -103,7 +107,7 @@ export async function createWorld2(canvas) {
   const scaleShadow = contactShadow(1.7, 1.75, 0.22);
   scaleShadow.position.set(0, 0.002, 0);
   sc.root.add(scaleShadow);
-  const plateY = SCALE.top + 0.012 + 0.075;
+  const plateY = SCALE.plateTop;
   const PZ = SCALE.plateZ;
 
   // ---------------- banana and biscuits
@@ -147,13 +151,34 @@ export async function createWorld2(canvas) {
   const meal = new THREE.Group();
   meal.position.set(0, plateY, PZ);
   scene.add(meal);
-  const rice = buildRice();
-  meal.add(rice.grains, rice.dome, ...rice.extras);
-  const chicken = buildChicken();
-  chicken.group.scale.setScalar(0.85);
-  meal.add(chicken.group);
-  const salad = buildSalad();
-  meal.add(salad.group);
+  // A fruit plate, built one food at a time from photo scans (Poly Haven, CC0): an apple, a kiwi, then four lychees.
+  const scanPiece = async (name, k = 10) => {
+    const s0 = (await loadScan(name)).clone();
+    s0.scale.setScalar(k);
+    const g = new THREE.Group();
+    g.add(s0);
+    return g;
+  };
+  const apple = await scanPiece('apple', 8.6);
+  apple.userData.home = V(-0.3, 0, 0.02);
+  apple.userData.rot = new THREE.Euler(0, 0.6, 0);
+  const kiwi = await scanPiece('kiwi', 8.6);
+  // lying on its side
+  kiwi.children[0].rotation.z = Math.PI / 2;
+  kiwi.children[0].position.set(0.39, 0.29, 0);
+  kiwi.userData.home = V(0.3, 0, -0.28);
+  kiwi.userData.rot = new THREE.Euler(0, -1.1, 0);
+  const lychees = [];
+  [[0.2, 0.34, 0.2], [0.45, 0.2, 1.7], [0.08, 0.55, 3.1], [0.38, 0.48, 4.4]].forEach(([x, z, r]) => lychees.push({ x, z, r }));
+  const lycheeMeshes = [];
+  for (let i = 0; i < 4; i++) {
+    const l = await scanPiece('lychee', 9);
+    l.userData.home = V(lychees[i].x, 0, lychees[i].z);
+    l.userData.rot = new THREE.Euler(0.15 * (i % 2 ? 1 : -1), lychees[i].r, 0.1);
+    l.userData.delay = i * 0.13;
+    lycheeMeshes.push(l);
+  }
+  meal.add(apple, kiwi, ...lycheeMeshes);
   // The ring that fills while the plate rests: a flat arc around the plate, drawn by angle.
   const ringMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
@@ -165,7 +190,7 @@ export async function createWorld2(canvas) {
   });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 0.85, 160, 1), ringMat);
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(0, SCALE.top + 0.035, PZ);
+  ring.position.set(0, SCALE.plateBase - 0.035, PZ);
   ring.renderOrder = 2;
   scene.add(ring);
 
@@ -180,9 +205,9 @@ export async function createWorld2(canvas) {
     gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   }, false);
-  const P_START = V(0.66, 1.55, 2.5);          // held in front of the touchscreen
-  const P_END = V(-1.25, 5.75, 0.8);           // far above, as if anywhere
-  const linkCurve = new THREE.CubicBezierCurve3(V(0, 0.95, 1.05), V(0.9, 1.6, 3.6), V(0.4, 6.6, 2.4), P_END);
+  const P_START = V(0.62, 1.45, 2.45);          // held in front of the touchscreen
+  const P_END = V(-1.15, 4.75, 0.8);           // far above, as if anywhere
+  const linkCurve = new THREE.CubicBezierCurve3(V(0, 0.64, 1.28), V(0.9, 1.3, 3.5), V(0.4, 5.5, 2.4), P_END);
   const tubeGeo = new THREE.TubeGeometry(linkCurve, 200, 0.014, 8);
   const tube = new THREE.Mesh(tubeGeo, new THREE.MeshBasicMaterial({ color: GREEN, toneMapped: false, transparent: true }));
   scene.add(tube);
@@ -261,26 +286,26 @@ export async function createWorld2(canvas) {
     { t: 0, pos: [0, 7.15, 9.0], target: [0, 7.1, 1.2], fov: 30 },
     { t: 8.2, pos: [0, 7.15, 8.3], target: [0, 7.1, 1.2], fov: 30, ease: ease.linear },
     // crane down with the banana
-    { t: 10.8, pos: [2.6, 7.6, 11.2], target: [0, 1.0, 0.1], fov: 30 },
-    { t: 22.4, pos: [2.0, 7.3, 11.6], target: [0, 1.0, 0.1], fov: 30, ease: ease.linear },
+    { t: 10.8, pos: [2.3, 6.0, 9.4], target: [0, 0.75, 0.3], fov: 30 },
+    { t: 22.4, pos: [1.8, 5.8, 9.8], target: [0, 0.75, 0.3], fov: 30, ease: ease.linear },
     // across to the columns
     { t: 24.8, pos: [X0 + 0.5, 3.2, 16.4], target: [X0, 2.95, 0], fov: 30, ease: ease.travel },
     { t: 30.6, pos: [X0 + 0.1, 3.2, 15.8], target: [X0, 2.95, 0], fov: 30, ease: ease.linear },
     // over the plate
-    { t: 32.6, pos: [2.2, 7.7, 3.5], target: [0, 1.45, -0.1], fov: 30, ease: ease.travel },
-    { t: 49.6, pos: [1.6, 7.6, 3.8], target: [0, 1.45, -0.1], fov: 30, ease: ease.linear },
+    { t: 32.6, pos: [2.2, 7.0, 4.3], target: [0, 1.05, 0.05], fov: 30, ease: ease.travel },
+    { t: 49.6, pos: [1.6, 6.9, 4.6], target: [0, 1.05, 0.05], fov: 30, ease: ease.linear },
     // to the touchscreen, the phone in front of it
-    { t: 51.8, pos: [1.6, 3.3, 8.0], target: [0.2, 1.05, 0.6], fov: 30 },
-    { t: 55.2, pos: [1.4, 3.25, 7.7], target: [0.2, 1.05, 0.6], fov: 30, ease: ease.linear },
+    { t: 51.8, pos: [1.5, 2.8, 7.6], target: [0.2, 0.8, 0.9], fov: 30 },
+    { t: 55.2, pos: [1.3, 2.75, 7.3], target: [0.2, 0.8, 0.9], fov: 30, ease: ease.linear },
     // back, to see how far the phone can be
-    { t: 58.6, pos: [2.2, 4.2, 14.6], target: [-0.35, 3.1, 0.3], fov: 30 },
-    { t: 64.0, pos: [1.7, 4.2, 15.0], target: [-0.35, 3.1, 0.3], fov: 30, ease: ease.linear },
+    { t: 58.6, pos: [2.1, 3.5, 13.0], target: [-0.3, 2.5, 0.3], fov: 30 },
+    { t: 64.0, pos: [1.6, 3.5, 13.4], target: [-0.3, 2.5, 0.3], fov: 30, ease: ease.linear },
     // up, over the dial
     { t: 66.6, pos: [0, 24.5, 9.4], target: [0, 0, -0.25], fov: 30 },
     { t: 79.4, pos: [0, 24.5, 9.4], target: [0, 0, -0.25], fov: 30, ease: ease.linear },
     // the end: the whole scale, turning, under the logo
-    { t: 82.0, pos: [-3.6, 3.7, 16.4], target: [0, 1.25, -0.2], fov: 32 },
-    { t: 92, pos: [-1.3, 4.0, 17.2], target: [0, 1.25, -0.2], fov: 32, ease: ease.linear },
+    { t: 82.0, pos: [-3.4, 2.9, 13.6], target: [0, 0.95, -0.2], fov: 32 },
+    { t: 92, pos: [-1.2, 3.2, 14.4], target: [0, 0.95, -0.2], fov: 32, ease: ease.linear },
   ];
   const focus = V();
   function placeCamera(t) {
@@ -405,10 +430,10 @@ export async function createWorld2(canvas) {
     setOpacity(biscuitShadow, prog(t, K2.biscuitOff[1] - 0.3, K2.biscuitOff[1]) * bOut);
 
     // plate dip when anything lands
-    const lands = [K2.bananaFly[1], K2.biscuitFly[1], K2.chicken[1]];
+    const lands = [K2.bananaFly[1], K2.biscuitFly[1], K2.rice[1], K2.chicken[1]];
     let dip = 0;
     lands.forEach((l) => { const d = t - l; if (d > 0 && d < 0.6) dip = d < 0.1 ? -0.02 * ease.out(d / 0.1) : -0.02 * (1 - ease.inOut((d - 0.1) / 0.5)); });
-    sc.plateGroup.position.y = SCALE.top + 0.012 + dip;
+    sc.plateGroup.position.y = SCALE.plateBase + dip;
     meal.position.y = plateY + dip;
 
     // ---- the coins drop, one for each 10 kcal in 100 g
@@ -441,55 +466,24 @@ export async function createWorld2(canvas) {
     meal.visible = mealOn;
     const mealOut = 1 - prog(t, K2.dayIn[0] - 0.2, K2.dayIn[0] + 0.5, ease.in);
     meal.scale.setScalar(mealOut);
-    let riceFrac = 0;
+    const dropIn = (m, a0, a1, h = 2.4) => {
+      const k = ease.in(seg(t, a0, a1));
+      m.visible = t >= a0;
+      m.position.copy(m.userData.home).add(V(0, (1 - k) * h, 0));
+      m.rotation.copy(m.userData.rot);
+      m.rotation.y += (1 - k) * 1.2;
+    };
     if (mealOn) {
-      const N = rice.homes.length;
-      const [p0, p1] = K2.rice;
-      const fallT = 0.55;
-      for (let i = 0; i < N; i++) {
-        // the lowest grains land first, so the mound grows from the plate up
-        const start = p0 + (i / N) * (p1 - p0 - fallT);
-        const k = seg(t, start, start + fallT);
-        const home = rice.homes[i];
-        const rr = rice.rand[i];
-        let p;
-        let s = 1;
-        if (k <= 0) { s = 0; p = home; } else if (k >= 1) p = home; else {
-          const from = V((rr[0] - 0.5) * 0.12, 3.2 + rr[1] * 0.4, (rr[2] - 0.5) * 0.12);
-          p = V(lerp(from.x, home.x, ease.out(k)), lerp(from.y, home.y, k * k), lerp(from.z, home.z, ease.out(k)));
-        }
-        tmpQ.copy(rice.quats[i]);
-        if (k > 0 && k < 1) tmpQ.multiply(qFlat.setFromAxisAngle(V(1, 0, 0), (1 - k) * 6 * rr[0]));
-        tmpS.setScalar(s);
-        tmpM.compose(p, tmpQ, tmpS);
-        rice.grains.setMatrixAt(i, tmpM);
-      }
-      rice.grains.instanceMatrix.needsUpdate = true;
-      riceFrac = seg(t, p0 + fallT * 0.6, p1);
-      const domeK = ease.out(seg(t, p0 + 0.4, p1));
-      rice.dome.scale.set(lerp(0.4, 1, domeK), Math.max(0.001, domeK), lerp(0.4, 1, domeK));
-      rice.dome.visible = domeK > 0.001;
-      rice.extras.forEach((m, i) => { m.visible = t > p1 - 0.5 + i * 0.01; });
-
-      const ck = ease.in(seg(t, ...K2.chicken));
-      chicken.group.visible = t >= K2.chicken[0];
-      chicken.group.position.set(0.06, lerp(2.6, 0.16, ck), -0.04);
-      chicken.group.rotation.set(0.05, lerp(-1.2, -0.4, ck), 0.08);
-
-      salad.slices.forEach((m) => {
-        const a = K2.salad[0] + m.userData.delay;
-        const k = ease.in(seg(t, a, a + 0.42));
-        m.visible = t >= a;
-        m.position.copy(m.userData.home).add(V(0, (1 - k) * 2.4, 0));
-        m.rotation.copy(m.userData.rot);
-        m.rotation.y += (1 - k) * 2;
-      });
+      dropIn(apple, ...K2.rice);
+      dropIn(kiwi, ...K2.chicken);
+      lycheeMeshes.forEach((l) => dropIn(l, K2.salad[0] + l.userData.delay, K2.salad[0] + l.userData.delay + 0.42, 2.0));
     }
-    // what the scale reads
-    const chickenG = t > K2.chicken[1] ? reading(t, K2.chicken[1], PLATE[1].grams) : 0;
-    const saladG = Math.round(PLATE[2].grams * ease.out(seg(t, K2.salad[0] + 0.3, K2.salad[1] + 0.2)));
-    info.plateGrams = Math.round(PLATE[0].grams * riceFrac) + chickenG + saladG;
-    info.added = [Math.round(PLATE[0].grams * riceFrac), chickenG, saladG];
+    // what the scale reads: each food's own grams, settling like a real reading
+    const appleG = t > K2.rice[1] ? reading(t, K2.rice[1], PLATE[0].grams) : 0;
+    const kiwiG = t > K2.chicken[1] ? reading(t, K2.chicken[1], PLATE[1].grams) : 0;
+    const lycheeG = lycheeMeshes.reduce((sum, l) => sum + (t > K2.salad[0] + l.userData.delay + 0.42 ? PLATE[2].grams / 4 : 0), 0);
+    info.plateGrams = appleG + kiwiG + lycheeG;
+    info.added = [appleG, kiwiG, lycheeG];
 
     // ---- the scale's touchscreen, through every act
     let st;
@@ -670,6 +664,6 @@ export async function createWorld2(canvas) {
     sky.intensity = 0;
     hemi.intensity = L.hemi;
   }
-  if (q.has('debug')) window.__w2 = { scene, cam, sc, banana, biscuits, rice, phone };
+  if (q.has('debug')) window.__w2 = { scene, cam, sc, banana, biscuits, apple, kiwi, phone };
   return { render, renderFilm, setSize, screen: info, renderer };
 }

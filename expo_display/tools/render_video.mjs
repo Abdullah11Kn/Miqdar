@@ -71,7 +71,9 @@ for (;;) {
 }
 const ff = spawnSync('ffmpeg', [
   '-y', '-loglevel', 'error', '-framerate', String(fps), '-i', join(dir, 'f%05d.jpg'),
-  '-c:v', 'libx264', '-preset', 'slow', '-crf', '16', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out,
+  // H.264 High at a bitrate any PC decodes smoothly at 60 frames a second, a keyframe every 2 s.
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '17', '-maxrate', '28M', '-bufsize', '56M', '-profile:v', 'high',
+  '-g', String(fps * 2), '-pix_fmt', 'yuv420p', '-tag:v', 'avc1', '-movflags', '+faststart', out,
 ], { stdio: 'inherit' });
 if (ff.status !== 0) process.exit(1);
 if (!process.env.KEEP_FRAMES) rmSync(dir, { recursive: true, force: true });

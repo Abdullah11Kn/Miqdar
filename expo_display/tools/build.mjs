@@ -59,7 +59,7 @@ for (const [name, film] of PAGES) {
 }
 // The video player for the expo: the film-quality renders, both films one after the other. Needs the MP4s beside it
 // (node tools/render_video.mjs).
-const films = JSON.stringify(['Miqdar-Expo-1440x2560-30fps.mp4', 'Miqdar-Expo-2-1440x2560-30fps.mp4']);
+const films = JSON.stringify(['Miqdar-Expo-1440x2560-60fps.mp4', 'Miqdar-Expo-2-1440x2560-60fps.mp4']);
 writeFileSync(join(here, 'dist', 'Miqdar-Expo-Video.html'), readFileSync(join(here, 'tools', 'player.html'), 'utf8').replace('/*FILMS*/', films));
 writeFileSync(join(here, 'dist', 'Start-Miqdar-Expo-Video.bat'), batTemplate.replaceAll('Miqdar-Expo.html', 'Miqdar-Expo-Video.html').replace(/\r?\n/g, '\r\n'));
 console.log('Built the video player, Miqdar-Expo-Video.html');

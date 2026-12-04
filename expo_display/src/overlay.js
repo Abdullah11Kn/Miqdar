@@ -32,20 +32,37 @@ export function wordmark(parent, cls) {
 }
 
 /**
- * A block of lines that rise into place one after another, and leave the same way.
- * lines: [[className, html], ...]. Returns update(t, tin, tout).
+ * A block of lines whose words come into focus one after another: from soft and a little low to sharp, and leave
+ * the same way, upwards. No masks, so no letter is ever clipped. lines: [[className, html], ...].
+ * Returns update(t, tin, tout).
  */
 export function block(parent, cls, lines, stagger = 0.14) {
   const root = h('div', `block ${cls}`, '', parent);
-  const spans = lines.map(([c, html]) => h('span', '', html, h('div', `ln ${c}`, '', root)));
+  const rows = lines.map(([c, html]) => {
+    const ln = h('div', `ln ${c}`, '', root);
+    // plain text is split into words; a line with markup moves as one piece
+    const parts = /</.test(html) ? [html] : html.split(/(\s+)/);
+    return parts.map((p) => (/^\s+$/.test(p) ? (ln.append(p), null) : h('span', 'w', p, ln))).filter(Boolean);
+  });
+  const smooth = (k) => 1 - Math.pow(1 - k, 3.2);
   return (t, tin, tout) => {
-    const on = t > tin && t < tout + 0.9;
+    const on = t > tin && t < tout + 1.2;
     vis(root, on);
     if (!on) return;
-    spans.forEach((s, i) => {
-      const kin = prog(t, tin + i * stagger, tin + i * stagger + 0.95, ease.outQuart);
-      const kout = prog(t, tout + i * stagger * 0.5, tout + i * stagger * 0.5 + 0.55, ease.in);
-      s.style.transform = `translateY(${((1 - kin) * 115 - kout * 115).toFixed(2)}%)`;
+    let n = 0;
+    rows.forEach((words, i) => {
+      words.forEach((w) => {
+        const a = tin + i * stagger + n * 0.055;
+        const kin = smooth(seg(t, a, a + 1.05));
+        const b = tout + i * stagger * 0.4 + n * 0.025;
+        const kout = ease.inOut(seg(t, b, b + 0.6));
+        n++;
+        const o = kin * (1 - kout);
+        const blur = (1 - kin) * 14 + kout * 10;
+        w.style.opacity = o.toFixed(3);
+        w.style.filter = blur > 0.15 ? `blur(${blur.toFixed(2)}px)` : 'none';
+        w.style.transform = `translateY(${((1 - kin) * 0.32 - kout * 0.22).toFixed(3)}em)`;
+      });
     });
   };
 }
@@ -87,7 +104,7 @@ export function createOverlay(root) {
   wordmark(brand, 'brand-wm');
   h('span', 'brand-ar', 'مقدار', brand);
   const rail = h('div', 'rail', '', root);
-  const chapters = [['زِنه', 'Weigh it'], ['صوّره', 'See it'], ['اعرفه', 'Know it']].map(([ar, en], i) => {
+  const chapters = [['ضعه على الميزان', 'Put it on the scale'], ['صوّره', 'See it'], ['اعرف سعراته', 'Know its calories']].map(([ar, en], i) => {
     const c = h('div', 'chap', `<b>0${i + 1}</b><span class="ar">${ar}</span><span class="en">${en}</span><i><u></u></i>`, rail);
     return { c, bar: c.querySelector('u') };
   });
@@ -96,7 +113,7 @@ export function createOverlay(root) {
   const intro = h('div', 'intro', '', root);
   const wm = wordmark(intro, 'intro-wm');
   const introAr = block(intro, 'intro-ar', [['ar', 'مقدار']]);
-  const introTag = block(intro, 'intro-tag', [['ar', 'زِنه. صوّره. اعرفه.'], ['en', 'Weigh it. See it. Know it.']]);
+  const introTag = block(intro, 'intro-tag', [['ar', 'ضعه على الميزان. صوّره. اعرف سعراته.'], ['en', 'Put it on the scale. See it. Know its calories.']]);
 
   // ---------------- the word
   const word = block(root, 'word', [['ar head', 'مِقْدار']]);
@@ -105,10 +122,10 @@ export function createOverlay(root) {
     ['ar', '١. الكمّية التي يُقاس بها الشيء.'],
     ['en', '1. The measure of a thing; how much of it there is.'],
   ]);
-  const gram = block(root, 'gram', [['ar', 'كل غرامٍ محسوب.'], ['en serif', 'Every gram, counted.']]);
+  const gram = block(root, 'gram', [['ar', 'كل غرام محسوب.'], ['en serif', 'Every gram, counted.']]);
 
   // ---------------- reveal
-  const reveal = block(root, 'top-head', [['ar', 'ميزانٌ يرى ما تأكل'], ['en serif', 'The kitchen scale that sees what you eat.']]);
+  const reveal = block(root, 'top-head', [['ar', 'ميزان يرى ما تأكل'], ['en serif', 'The kitchen scale that sees what you eat.']]);
   const facts = h('div', 'facts', '', root);
   const factEls = [
     ['يزن بالغرام', 'Weighs to the gram'],
@@ -139,12 +156,12 @@ export function createOverlay(root) {
   });
 
   // ---------------- weigh
-  const weighHead = block(root, 'chapter-head', [['num', '01'], ['ar', 'زِنه'], ['en serif', 'Weigh it.']], 0.1);
+  const weighHead = block(root, 'chapter-head long', [['num', '01'], ['ar', 'ضعه على الميزان'], ['en serif', 'Put it on the scale.']], 0.1);
   const weight = h('div', 'weight', '', root);
   const weightNum = locked(weight, 'num');
   h('span', 'unit', 'g', weight);
   const status = h('div', 'status', '<i></i><span class="ar">ثابت</span><span class="en">Stable</span>', root);
-  const shot = block(root, 'note', [['ar', 'يُصوَّر من الأعلى لحظة ثباته'], ['en', 'Photographed from above the moment it settles.']]);
+  const shot = block(root, 'note', [['ar', 'يصوره من الأعلى لحظة ثباته'], ['en', 'Photographed from above the moment it settles.']]);
 
   // ---------------- see
   const finder = h('div', 'finder', '<i></i><i></i><i></i><i></i><b class="cross"></b>', root);
@@ -155,7 +172,7 @@ export function createOverlay(root) {
   const seeHead = block(root, 'chapter-head low', [['num', '02'], ['ar', 'صوّره'], ['en serif', 'See it.']], 0.1);
 
   // ---------------- know
-  const knowHead = block(root, 'chapter-head', [['num', '03'], ['ar', 'اعرفه'], ['en serif', 'Know it.']], 0.1);
+  const knowHead = block(root, 'chapter-head', [['num', '03'], ['ar', 'اعرف سعراته'], ['en serif', 'Know its calories.']], 0.1);
   const edible = block(root, 'note edible', [
     ['ar', `${READING.grams} غ على الميزان، ويُحسب ما يؤكل منها فقط`],
     ['en', `${READING.grams} g on the scale. Only the part you eat is counted.`],
@@ -174,7 +191,7 @@ export function createOverlay(root) {
   const speed = block(root, 'note speed', [['ar', 'من الصورة إلى النتيجة في نحو 3 ثوانٍ'], ['en', 'About 3 seconds from photo to result.']]);
 
   // ---------------- life: Gulf kitchens, then three features
-  const dishesHead = block(root, 'top-head', [['ar', 'صُنع لمطبخنا'], ['en serif', 'Made for Gulf kitchens.']]);
+  const dishesHead = block(root, 'top-head', [['ar', 'صنع لمطبخنا'], ['en serif', 'Made for Gulf kitchens.']]);
   const marquee = h('div', 'marquee', '', root);
   const ROWS = [
     ['ar fill', 'كبسة · جريش · سليق · مرقوق · هريس · قرصان · '],

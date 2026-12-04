@@ -142,26 +142,26 @@ export async function createWorld(canvas) {
     { t: 0, pos: [0, 2, 9], target: [0, 2, 0], fov: 32 },
     { t: 14.79, pos: [0, 2, 9], target: [0, 2, 0], fov: 32 },
     // reveal: close and low on the front, then back to see all of it, then round to the right
-    { t: 14.8, pos: [-2.2, 0.8, 5.6], target: [0, 1.25, 0.3], fov: 34 },
-    { t: 21.5, pos: [-4.6, 2.7, 11.6], target: [0, 2.2, 0], fov: 32 },
-    { t: 29.0, pos: [4.0, 3.3, 11.8], target: [0, 2.2, -0.1], fov: 32 },
+    { t: 14.8, pos: [-2.0, 0.65, 5.4], target: [0, 0.75, 0.8], fov: 34 },
+    { t: 21.5, pos: [-4.3, 2.1, 10.2], target: [0, 1.4, 0], fov: 32 },
+    { t: 29.0, pos: [3.8, 2.6, 10.4], target: [0, 1.4, -0.1], fov: 32 },
     // inside: three-quarters, a little higher
-    { t: 32.0, pos: [7.4, 5.4, 11.6], target: [0, 2.05, -0.2], fov: 32 },
-    { t: 40.0, pos: [6.9, 5.8, 11.9], target: [0, 2.05, -0.2], fov: 32 },
+    { t: 32.0, pos: [6.6, 4.3, 9.8], target: [0, 1.35, -0.2], fov: 32 },
+    { t: 40.0, pos: [6.1, 4.6, 10.2], target: [0, 1.35, -0.2], fov: 32 },
     // weigh: from above the plate
-    { t: 43.0, pos: [2.9, 14.6, 15.6], target: [0, 2.2, -0.3], fov: 30 },
-    { t: 53.99, pos: [2.1, 14.2, 14.8], target: [0, 2.25, -0.3], fov: 30, ease: ease.linear },
+    { t: 43.0, pos: [2.3, 9.6, 10.6], target: [0, 1.35, -0.2], fov: 30 },
+    { t: 53.99, pos: [1.7, 9.3, 10.0], target: [0, 1.38, -0.2], fov: 30, ease: ease.linear },
     // the scale's own camera, looking straight down
-    { t: 54.0, pos: [SCALE.camera.x, SCALE.camera.y - 0.05, SCALE.camera.z], target: [0, P, PZ + 0.001], fov: 74 },
-    { t: 60.99, pos: [SCALE.camera.x, SCALE.camera.y - 0.35, SCALE.camera.z], target: [0, P, PZ + 0.001], fov: 66, ease: ease.linear },
+    { t: 54.0, pos: [SCALE.camera.x, SCALE.camera.y + 0.25, SCALE.camera.z], target: [0, P, PZ + 0.001], fov: 84 },
+    { t: 60.99, pos: [SCALE.camera.x, SCALE.camera.y + 0.05, SCALE.camera.z], target: [0, P, PZ + 0.001], fov: 78, ease: ease.linear },
     // know: close on the fruit
-    { t: 61.0, pos: [3.3, 3.1, 2.9], target: [0, 2.15, PZ], fov: 32 },
-    { t: 75.9, pos: [3.6, 3.3, 3.6], target: [0, 2.2, PZ], fov: 32, ease: ease.linear },
+    { t: 61.0, pos: [3.3, 2.55, 3.2], target: [0, P + 0.42, PZ], fov: 32 },
+    { t: 75.9, pos: [3.6, 2.75, 3.8], target: [0, P + 0.47, PZ], fov: 32, ease: ease.linear },
     { t: 76.0, pos: [0, 2, 9], target: [0, 2, 0], fov: 32 },
     { t: 88.99, pos: [0, 2, 9], target: [0, 2, 0], fov: 32 },
     // outro: the whole scale, turning, under the logo
-    { t: 89.0, pos: [-3.9, 3.6, 16.6], target: [0, 1.25, -0.2], fov: 32 },
-    { t: 100, pos: [-1.4, 4.0, 17.4], target: [0, 1.25, -0.2], fov: 32, ease: ease.linear },
+    { t: 89.0, pos: [-3.5, 2.9, 13.6], target: [0, 0.95, -0.2], fov: 32 },
+    { t: 100, pos: [-1.3, 3.2, 14.4], target: [0, 0.95, -0.2], fov: 32, ease: ease.linear },
   ];
   const currentFocus = new THREE.Vector3();
   function placeCamera(t) {
@@ -331,10 +331,11 @@ export async function createWorld(canvas) {
     sc.edges.material.opacity = xr * 0.45;
     sc.edges.visible = xr > 0.003;
     sc.inside.group.visible = xr > 0.003;
-    sc.inside.cell.position.y = 1.4 + sp * 0.42;
-    sc.inside.pi.position.y = 0.32 - sp * 0.05;
-    sc.inside.camMod.position.y = SCALE.camera.y + 0.1 - sp * 0.32;
-    sc.inside.hx.position.x = 0.55 + sp * 0.35;
+    const ib = (o) => o.userData.base;
+    sc.inside.cell.position.y = ib(sc.inside.cell).y + sp * 0.3;
+    sc.inside.pi.position.y = ib(sc.inside.pi).y - sp * 0.03;
+    sc.inside.camMod.position.y = ib(sc.inside.camMod).y - sp * 0.22;
+    sc.inside.hx.position.x = ib(sc.inside.hx).x + sp * 0.35;
     if (sc.screen.userData.z0 === undefined) sc.screen.userData.z0 = sc.screen.position.z;
     sc.screen.position.z = sc.screen.userData.z0 + sp * 0.4;
     sc.inside.tsBoard.position.copy(sc.screen.position).add(V(0, 0, -0.1 - sp * 0.3));
@@ -344,7 +345,7 @@ export async function createWorld(canvas) {
     // The plate takes the fruit's weight.
     const dl = t - K.drop[1];
     const plateDip = dl < 0 || dl > 0.6 ? 0 : dl < 0.1 ? -0.025 * ease.out(dl / 0.1) : -0.025 * (1 - ease.inOut((dl - 0.1) / 0.5));
-    sc.plateGroup.position.y = SCALE.top + 0.012 + sp * 0.95 + plateDip;
+    sc.plateGroup.position.y = SCALE.plateBase + sp * 0.7 + plateDip;
 
     // The touchscreen, in the states the real one goes through.
     let st;
@@ -367,7 +368,7 @@ export async function createWorld(canvas) {
     // ---- the pomegranate
     const fruitOn = scaleOn && ((t >= K.drop[0] && t < K.knowOut[1]) || t >= 89);
     fruit.group.visible = fruitOn;
-    const plateY = sc.plateGroup.position.y + 0.075;
+    const plateY = sc.plateGroup.position.y + SCALE.plateT;
     const restY = plateY + FRUIT.R * 0.9;
     const fall = ease.in(seg(t, ...K.drop));
     if (t < 89) {

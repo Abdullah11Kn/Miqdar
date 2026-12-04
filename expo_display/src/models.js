@@ -43,13 +43,34 @@ const box = (w, h, d, r = 0.01, seg = 3) => new RoundedBoxGeometry(w, h, d, seg,
 
 // ---------------------------------------------------------------- the scale
 
+// Proportions measured from Abdullah's photos of the real scale (2026-12-04): the body is about twice as wide as it is
+// tall, its top 1.8 times as deep as it is tall and its foot 2.4 times; the front slopes back to the top; the plate,
+// raised on a short post, covers about 70% of the top's depth; the arm stands against the back wall, rises to about
+// 2.4 times the body's height and bends forward with a chamfered corner, the camera under its tip; a rocker switch and
+// the cable socket on the back under the arm; six vents low on each side near the back; a foot at each end.
+const H = 1.18;                 // body height
+const ZB = -1.25;               // back face
+const ZT = ZB + 2.14;           // front edge of the top
+const ZF = ZB + 2.83;           // front edge of the foot
+const W = 2.36;
+const LID = 0.012;
+const STUB = 0.05;              // the post under the plate
+const PLATE_T = 0.045;
+const ARM = { w: 0.38, back: ZB - 0.17, front: ZB - 0.005, bottom: 0.27, top: 2.84, tip: ZB + 0.36, under: 2.6 };
 export const SCALE = {
-  width: 2.2,
-  top: 1.6,          // height of the top face
-  plateZ: -0.28,     // plate centre, front-back
+  width: W,
+  top: H,
+  back: ZB,
+  frontTop: ZT,
+  frontFoot: ZF,
+  plateZ: ZB + 0.556 * 2.14,
   plateR: 0.74,
-  plateTop: 1.6 + 0.075,
-  camera: new THREE.Vector3(0, 1.6 + 2.33, -0.42), // the lens, under the arm's overhang
+  plateBase: H + LID + STUB,
+  plateT: PLATE_T,
+  plateTop: H + LID + STUB + PLATE_T,
+  armTop: ARM.top,
+  cellY: H - 0.12,
+  camera: new THREE.Vector3(0, ARM.under - 0.035, ARM.tip - 0.11), // the lens, under the arm's tip
 };
 
 /** A ghost of a mesh for the x-ray: bright at grazing angles, clear face-on. */
@@ -71,23 +92,41 @@ export function ghostMaterial() {
 
 export function buildScale(screenTexture) {
   const root = new THREE.Group();
+  // Ivory PLA, as printed: satin, faintly lined.
+  const lines = canvasTex(256, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    const n = noise2(77);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = 128 + Math.sin((y / h) * Math.PI * 2 * 48) * 30 + (n(x / 9, y / 3) - 0.5) * 40;
+      const o = (y * w + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, false);
+  lines.wrapS = lines.wrapT = THREE.RepeatWrapping;
+  lines.repeat.set(2, 2);
   const pla = new THREE.MeshPhysicalMaterial({
-    color: '#efede6', roughness: 0.58, metalness: 0, sheen: 0.4, sheenRoughness: 0.8, sheenColor: '#ffffff',
+    color: '#efede3', roughness: 0.6, metalness: 0, sheen: 0.35, sheenRoughness: 0.8, sheenColor: '#fffdf2',
+    bumpMap: lines, bumpScale: 0.12,
   });
   const dark = new THREE.MeshPhysicalMaterial({ color: '#0b0b0b', roughness: 0.35, clearcoat: 0.6 });
+  const hole = new THREE.MeshStandardMaterial({ color: '#4c4a40', roughness: 0.9 });
 
-  // Body: the side profile (back, top, sloped front with a small lip), extruded across the width.
-  const b = 0.05;
+  // Body: the side profile, with a foot at each end and the sloped front, extruded across the width.
+  const b = 0.035;
+  const prof = [
+    [ZB + b, b], [ZB + 0.12, b], [ZB + 0.12, 0.055], [ZF - 0.2, 0.055], [ZF - 0.2, b], [ZF - b, b],
+    [ZT + 0.03, H - b], [ZB + b, H - b],
+  ];
   const shape = new THREE.Shape();
-  const P = [[-1.15 + b, b], [1.15 - b, b], [1.15 - b, 0.14], [0.62 - b * 0.4, 1.6 - b], [-1.15 + b, 1.6 - b]];
-  shape.moveTo(P[0][0], P[0][1]);
-  P.slice(1).forEach(([u, v]) => shape.lineTo(u, v));
+  shape.moveTo(prof[0][0], prof[0][1]);
+  prof.slice(1).forEach(([u, v]) => shape.lineTo(u, v));
   shape.closePath();
   const bodyGeo = new THREE.ExtrudeGeometry(shape, {
-    depth: SCALE.width - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 6, curveSegments: 4,
+    depth: W - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 5, curveSegments: 4,
   });
   bodyGeo.rotateY(-Math.PI / 2);
-  bodyGeo.translate((SCALE.width - 2 * b) / 2, 0, 0);
+  bodyGeo.translate((W - 2 * b) / 2, 0, 0);
   bodyGeo.computeVertexNormals();
   const body = new THREE.Mesh(bodyGeo, pla);
   body.castShadow = true;
@@ -98,91 +137,108 @@ export function buildScale(screenTexture) {
     new THREE.LineBasicMaterial({ color: '#dff7ea', transparent: true, opacity: 0, depthWrite: false }),
   );
 
-  // The raised panel on top, inset from the edges.
-  const panel = new THREE.Mesh(box(1.98, 0.022, 1.6, 0.01), pla);
-  panel.position.set(0, SCALE.top + 0.006, -0.3);
+  // The lid on top, inset from the edges with a fine seam.
+  const panel = new THREE.Mesh(box(W - 0.15, LID, ZT - ZB - 0.15, 0.006), pla);
+  panel.position.set(0, H + LID / 2 - 0.001, (ZB + ZT) / 2);
   panel.castShadow = panel.receiveShadow = true;
 
-  // Plate: a shallow disc with a stepped rim, on the load cell.
-  const prof = [[0, 0.075], [0.69, 0.075], [0.725, 0.066], [0.742, 0.045], [0.742, 0.012], [0.72, 0.0], [0.6, 0.0], [0.0, 0.0]]
+  // Plate: a thin disc with a chamfered edge, on a short post that shows as a gap beneath it.
+  const pprof = [[0, PLATE_T], [0.715, PLATE_T], [0.74, PLATE_T - 0.016], [0.74, 0.008], [0.73, 0], [0, 0]]
     .map(([r, y]) => new THREE.Vector2(r, y));
-  const plate = new THREE.Mesh(new THREE.LatheGeometry(prof, 128), pla);
+  const plate = new THREE.Mesh(new THREE.LatheGeometry(pprof, 128), pla);
   plate.castShadow = plate.receiveShadow = true;
+  const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, STUB, 32), pla);
+  stub.position.y = -STUB / 2;
   const plateGroup = new THREE.Group();
-  plateGroup.add(plate);
-  plateGroup.position.set(0, SCALE.top + 0.012, SCALE.plateZ);
+  plateGroup.add(plate, stub);
+  plateGroup.position.set(0, SCALE.plateBase, SCALE.plateZ);
   const plateGhost = new THREE.Mesh(plate.geometry, ghostMaterial());
   plateGroup.add(plateGhost);
 
-  // Arm: a post at the back, an overhang over the plate, the camera underneath.
+  // Arm: one piece, its side profile extruded across its width: up the back wall, a chamfered corner, forward to the tip.
+  const A = ARM;
+  const armShape = new THREE.Shape();
+  [[A.back, A.bottom], [A.front, A.bottom], [A.front, A.under + 0.02], [A.tip, A.under], [A.tip, A.top - 0.09],
+    [A.back + 0.13, A.top], [A.back, A.top - 0.13]].forEach(([z, y], i) => (i ? armShape.lineTo(z, y) : armShape.moveTo(z, y)));
+  armShape.closePath();
+  const ab = 0.012;
+  const armGeo = new THREE.ExtrudeGeometry(armShape, { depth: A.w - 2 * ab, bevelEnabled: true, bevelThickness: ab, bevelSize: ab, bevelSegments: 3 });
+  armGeo.rotateY(-Math.PI / 2);
+  armGeo.translate((A.w - 2 * ab) / 2, 0, 0);
+  armGeo.computeVertexNormals();
   const arm = new THREE.Group();
-  const post = new THREE.Mesh(box(0.36, 2.4, 0.3, 0.04), pla);
-  post.position.set(0, SCALE.top + 1.2, -1.0);
-  const over = new THREE.Mesh(box(0.42, 0.13, 0.8, 0.035), pla);
-  over.position.set(0, SCALE.top + 2.4 - 0.065, -0.74);
-  const cap = new THREE.Mesh(box(0.46, 0.05, 0.84, 0.02), pla);
-  cap.position.set(0, SCALE.top + 2.4 + 0.02, -0.74);
-  [post, over, cap].forEach((m) => { m.castShadow = m.receiveShadow = true; arm.add(m); });
-  const camHousing = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.035, 48), dark);
+  const armMesh = new THREE.Mesh(armGeo, pla);
+  armMesh.castShadow = armMesh.receiveShadow = true;
+  // The camera under the tip: a square bezel with the lens.
+  const camHousing = new THREE.Mesh(box(0.16, 0.03, 0.16, 0.01), new THREE.MeshPhysicalMaterial({ color: '#cfccbd', roughness: 0.5 }));
   camHousing.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.03, 0));
   const lens = new THREE.Mesh(
-    new THREE.SphereGeometry(0.045, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+    new THREE.SphereGeometry(0.04, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
     new THREE.MeshPhysicalMaterial({ color: '#05070a', roughness: 0.05, metalness: 0.2, clearcoat: 1, iridescence: 0.6 }),
   );
-  lens.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.015, 0));
-  arm.add(camHousing, lens);
+  lens.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.02, 0));
+  arm.add(armMesh, camHousing, lens);
   const armGhost = new THREE.Group();
-  [post, over, cap].forEach((m) => { const g = new THREE.Mesh(m.geometry, ghostMaterial()); g.position.copy(m.position); armGhost.add(g); });
+  armGhost.add(new THREE.Mesh(armGeo, ghostMaterial()));
 
   // Touchscreen on the sloped front: black glass in a bezel, showing the scale's real screen.
-  const bottom = new THREE.Vector2(1.15, 0.14);   // (z, y)
-  const topEdge = new THREE.Vector2(0.62, 1.6);
+  const bottom = new THREE.Vector2(ZF - 0.02, 0.06);   // (z, y)
+  const topEdge = new THREE.Vector2(ZT + 0.03, H);
   const d = topEdge.clone().sub(bottom);
   const slopeLen = d.length();
   d.normalize();
-  const tilt = Math.atan2(-d.x, d.y);             // lean back from vertical
-  const at = bottom.clone().addScaledVector(d, slopeLen * 0.47);
+  const tilt = Math.atan2(-d.x, d.y);
+  const at = bottom.clone().addScaledVector(d, slopeLen * 0.5);
   const screen = new THREE.Group();
   screen.position.set(0, at.y, at.x);
   screen.rotation.x = -tilt;
-  screen.translateZ(0.045);
-  const bezel = new THREE.Mesh(box(0.98, 0.76, 0.03, 0.02), new THREE.MeshPhysicalMaterial({ color: '#050505', roughness: 0.2, clearcoat: 1 }));
-  const display = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.88, 0.66),
-    new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }),
-  );
-  display.position.z = 0.0165;
+  screen.translateZ(0.012);
+  const bezel = new THREE.Mesh(box(0.98, 0.76, 0.02, 0.01), new THREE.MeshPhysicalMaterial({ color: '#050505', roughness: 0.2, clearcoat: 1 }));
+  const display = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.645), new THREE.MeshBasicMaterial({ map: screenTexture, toneMapped: false }));
+  display.position.z = 0.0105;
   const glass = new THREE.Mesh(
     new THREE.PlaneGeometry(0.96, 0.74),
     new THREE.MeshPhysicalMaterial({ color: '#000', roughness: 0.04, transparent: true, opacity: 0.12, clearcoat: 1 }),
   );
-  glass.position.z = 0.018;
-  screen.add(bezel, display, glass);
+  glass.position.z = 0.012;
+  // the flat cable showing in the slot under the glass, as on the real one
+  const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.03), new THREE.MeshStandardMaterial({ color: '#8a5a1c', roughness: 0.5, metalness: 0.3 }));
+  slot.position.set(0, -0.4, 0.002);
+  screen.add(bezel, display, glass, slot);
 
-  // Vents on the right side, as on the real case.
+  // Vents: six slots low on each side, near the back.
   const vents = new THREE.Group();
-  for (let i = 0; i < 7; i++) {
-    const v = new THREE.Mesh(box(0.02, 0.5, 0.045, 0.01), dark);
-    v.position.set(SCALE.width / 2 + 0.002, 0.7, 0.15 + i * 0.09);
-    vents.add(v);
-  }
+  [-1, 1].forEach((side) => {
+    for (let i = 0; i < 6; i++) {
+      const v = new THREE.Mesh(box(0.012, 0.034, 0.2, 0.012), hole);
+      v.position.set(side * (W / 2 + 0.001), 0.36 + i * 0.075, ZB + 0.27);
+      vents.add(v);
+    }
+  });
 
-  // The power cable, out of the back and away across the table.
-  const cablePts = [[0.55, 0.28, -1.2], [0.6, 0.18, -1.45], [0.75, 0.04, -1.8], [1.3, 0.03, -2.6], [2.4, 0.03, -3.4]]
+  // On the back: the rocker switch under the arm and the cable socket beside it.
+  const back = new THREE.Group();
+  const rocker = new THREE.Mesh(box(0.13, 0.2, 0.05, 0.01), dark);
+  rocker.position.set(0.02, 0.15, ZB - 0.02);
+  const socket = new THREE.Mesh(box(0.1, 0.05, 0.03, 0.01), dark);
+  socket.position.set(-0.22, 0.14, ZB - 0.012);
+  back.add(rocker, socket);
+
+  // The power cable, out of the socket and away across the table.
+  const cablePts = [[-0.22, 0.14, ZB - 0.05], [-0.3, 0.1, ZB - 0.25], [-0.45, 0.03, ZB - 0.6], [-1.0, 0.03, ZB - 1.3], [-2.2, 0.03, ZB - 2.0]]
     .map((p) => new THREE.Vector3(...p));
   const cable = new THREE.Mesh(
-    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 80, 0.022, 10),
+    new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cablePts), 80, 0.02, 10),
     new THREE.MeshPhysicalMaterial({ color: '#111', roughness: 0.4, clearcoat: 0.5 }),
   );
   cable.castShadow = true;
 
-  // ---------------- inside
   const inside = buildInside();
 
-  root.add(body, bodyGhost, edges, panel, plateGroup, arm, armGhost, screen, vents, cable, inside.group);
+  root.add(body, bodyGhost, edges, panel, plateGroup, arm, armGhost, screen, vents, back, cable, inside.group);
   return {
-    root, body, bodyGhost, edges, panel, plateGroup, plateGhost, arm, armGhost, screen, display, vents, cable, inside,
-    solids: [body, panel, plate, post, over, cap, vents],
+    root, body, bodyGhost, edges, panel, plateGroup, plateGhost, arm, armGhost, screen, display, vents, back, cable, inside,
+    solids: [body, panel, plate, armMesh, vents],
   };
 }
 
@@ -193,7 +249,7 @@ function buildInside() {
   const chip = new THREE.MeshPhysicalMaterial({ color: '#141414', roughness: 0.5 });
   const gold = new THREE.MeshPhysicalMaterial({ color: '#d4a64a', roughness: 0.3, metalness: 1 });
 
-  // Raspberry Pi 4
+  // Raspberry Pi 4, on the floor of the case
   const pi = new THREE.Group();
   const board = new THREE.Mesh(box(0.85, 0.016, 0.56, 0.02), pcb);
   const soc = new THREE.Mesh(box(0.15, 0.014, 0.15, 0.005), metal);
@@ -215,9 +271,9 @@ function buildInside() {
     pins.setMatrixAt(i, m);
   }
   pi.add(board, soc, ram, usb1, usb2, eth, header, pins);
-  pi.position.set(-0.2, 0.32, -0.35);
+  pi.position.set(-0.3, 0.1, ZB + 0.6);
 
-  // Load cell: an aluminium bar with its two holes and the strain gauge under a label.
+  // Load cell: an aluminium bar under the plate, with its two holes and the strain gauge under a label.
   const cell = new THREE.Group();
   const bar = new THREE.Mesh(box(1.25, 0.13, 0.13, 0.008), metal);
   const holeMat = new THREE.MeshBasicMaterial({ color: '#050505' });
@@ -230,7 +286,7 @@ function buildInside() {
   const label = new THREE.Mesh(box(0.28, 0.004, 0.1, 0.002), new THREE.MeshPhysicalMaterial({ color: '#f4f4f0', roughness: 0.6 }));
   label.position.y = 0.067;
   cell.add(bar, label);
-  cell.position.set(0, 1.4, -0.28);
+  cell.position.set(0, SCALE.cellY, SCALE.plateZ);
 
   // HX711, the amplifier that reads the load cell
   const hx = new THREE.Group();
@@ -238,21 +294,21 @@ function buildInside() {
   const hxChip = new THREE.Mesh(box(0.08, 0.016, 0.05, 0.003), chip);
   hxChip.position.y = 0.012;
   hx.add(hxBoard, hxChip);
-  hx.position.set(0.55, 0.75, -0.75);
+  hx.position.set(0.6, 0.5, ZB + 0.35);
 
   // Wires from the load cell to the HX711
   const wires = new THREE.Group();
   ['#d33', '#222', '#2a6', '#eee'].forEach((c, i) => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.62, 1.4, -0.28 + (i - 1.5) * 0.02),
-      new THREE.Vector3(0.75, 1.2, -0.45),
-      new THREE.Vector3(0.62, 0.9, -0.7 + i * 0.01),
-      new THREE.Vector3(0.55, 0.77, -0.75 + (i - 1.5) * 0.02),
+      new THREE.Vector3(0.62, SCALE.cellY, SCALE.plateZ + (i - 1.5) * 0.02),
+      new THREE.Vector3(0.78, SCALE.cellY - 0.2, SCALE.plateZ - 0.3),
+      new THREE.Vector3(0.66, 0.65, ZB + 0.45 + i * 0.01),
+      new THREE.Vector3(0.6, 0.51, ZB + 0.35 + (i - 1.5) * 0.02),
     ]);
     wires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.007, 6), new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4 })));
   });
 
-  // Camera Module 3, inside the overhang
+  // Camera Module 3, in the arm's tip
   const camMod = new THREE.Group();
   const camBoard = new THREE.Mesh(box(0.25, 0.012, 0.24, 0.01), pcb);
   const camBody = new THREE.Mesh(box(0.085, 0.05, 0.085, 0.006), chip);
@@ -260,13 +316,14 @@ function buildInside() {
   const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 32), metal);
   camLens.position.y = -0.065;
   camMod.add(camBoard, camBody, camLens);
-  camMod.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.1, 0));
+  camMod.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.08, 0));
 
   // Touchscreen's own board, behind the glass
   const tsBoard = new THREE.Mesh(box(0.9, 0.012, 0.68, 0.01), pcb);
 
   group.add(pi, cell, hx, wires, camMod, tsBoard);
   group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  [pi, cell, hx, camMod].forEach((o) => { o.userData.base = o.position.clone(); });
   return { group, pi, cell, hx, wires, camMod, tsBoard };
 }
 

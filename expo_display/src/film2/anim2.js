@@ -33,11 +33,11 @@ export const K2 = {
   compareOut: [30.2, 31.2],
   // the plate, food by food
   plateCam: [30.6, 32.6],
-  rice: [32.6, 35.0],
+  rice: [34.0, 34.75],        // the apple falls; lands at [1]
   ring1: [35.1, 37.3],
-  chicken: [37.9, 38.6],
+  chicken: [37.9, 38.6],      // the kiwi
   ring2: [38.8, 41.0],
-  salad: [41.5, 42.4],
+  salad: [41.5, 42.4],        // the lychees, one after another
   ring3: [42.6, 44.8],
   done: 45.6,
   plateOut: [49.2, 50.0],
@@ -77,7 +77,7 @@ export const PER100 = { banana: Math.round((BANANA.kcal / BANANA.grams) * 100), 
 
 // The plate is an illustration of how additions are weighed; its weights are examples and it shows no calories.
 export const PLATE = [
-  { grams: 200 },
-  { grams: 120 },
-  { grams: 40 },
+  { grams: 180 },   // an apple
+  { grams: 75 },    // a kiwi
+  { grams: 60 },    // four lychees
 ];

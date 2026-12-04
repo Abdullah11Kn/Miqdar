@@ -81,9 +81,9 @@
 #overlay2 .chips { left: 0; right: 0; top: 1740px; display: flex; justify-content: center; gap: 22px; visibility: visible; }
 #overlay2 .chip { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 30px; border-radius: 999px; background: var(--surface2); visibility: hidden; }
 #overlay2 .chip i { width: 16px; height: 16px; border-radius: 50%; }
-#overlay2 .chip i.c0 { background: #d9a14e; }
-#overlay2 .chip i.c1 { background: #9b5222; }
-#overlay2 .chip i.c2 { background: #d8392b; }
+#overlay2 .chip i.c0 { background: #b8322a; }
+#overlay2 .chip i.c1 { background: #7c6a3c; }
+#overlay2 .chip i.c2 { background: #c9505a; }
 #overlay2 .chip b { font-size: 28px; color: var(--muted2); font-weight: 500; }
 #overlay2 .chip span { font-size: 34px; font-weight: 700; direction: ltr; }
 #overlay2 .done { left: 110px; right: 110px; top: 1620px; padding: 40px 44px; border-radius: 24px; background: var(--ink2); color: #fff; text-align: center; }

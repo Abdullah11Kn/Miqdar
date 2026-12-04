@@ -19,7 +19,7 @@ export function createOverlay2(root) {
   h('span', 'brand-ar', 'مقدار', brand);
 
   // ---------------- question
-  const ask = block(root, 'ask', [['ar', 'أيّهما فيه سعراتٌ أكثر؟'], ['en serif', 'Which one has more calories?']], 0.16);
+  const ask = block(root, 'ask', [['ar', 'أيهما فيه سعرات أكثر؟'], ['en serif', 'Which one has more calories?']], 0.16);
   const askNames = [BANANA, BISCUIT].map((r) => h('div', 'ask-name', `<b class="ar">${r.foodAr}</b><i class="en">${r.food}</i>`, root));
 
   // ---------------- weigh both
@@ -34,13 +34,13 @@ export function createOverlay2(root) {
   };
   const ansB = answer(BANANA);
   const ansC = answer(BISCUIT);
-  const weighNote = block(root, 'weigh-head', [['ar', 'لنَزِنهما'], ['en serif', 'Let’s weigh them.']]);
+  const weighNote = block(root, 'weigh-head', [['ar', 'لنزنهما'], ['en serif', 'Let’s weigh them.']]);
 
   // ---------------- compare
   const cmpHead = block(root, 'cmp-head', [['ar', 'الحجم يخدع. الغرام لا.'], ['en serif', 'Size fools the eye. Grams don’t.']], 0.16);
   const cmpNote = block(root, 'cmp-note', [
-    ['ar', 'غرامًا بغرام، في البسكويت سعرات تفوق الموز بأكثر من ٧ مرّات'],
-    ['en', 'Gram for gram, the biscuit has more than 7 times the calories.'],
+    ['ar', 'بالوزن نفسه، في البسكويت سعرات أكثر من الموز بسبع مرات'],
+    ['en', 'Weight for weight, the biscuit has more than 7 times the calories.'],
   ]);
   const per = (v, cls) => h('div', `per ${cls}`, `<b>${v}</b><span class="en">kcal in 100 g</span><span class="ar">سعرة في ١٠٠ غ</span>`, root);
   const perB = per(PER100.banana, 'b');
@@ -50,25 +50,25 @@ export function createOverlay2(root) {
   const labC = foodLab(BISCUIT, 'c');
 
   // ---------------- plate
-  const plateHead = block(root, 'plate-head', [['ar', 'صنفٌ بعد صنف'], ['en serif', 'One food at a time, each weighed on its own.']], 0.14);
+  const plateHead = block(root, 'plate-head', [['ar', 'صنف بعد صنف'], ['en serif', 'One food at a time, each weighed on its own.']], 0.14);
   const total = h('div', 'total', '', root);
   const totalNum = locked(total, 'num');
   h('span', 'unit', 'g', total);
   const delta = h('div', 'delta', '', root);
-  const rest = h('div', 'rest', '<span class="ar">يُسجَّل بعد ٥ ثوانٍ من الثبات</span><span class="en">Recorded after 5 seconds at rest</span>', root);
+  const rest = h('div', 'rest', '<span class="ar">يسجل بعد ٥ ثوان من الثبات</span><span class="en">Recorded after 5 seconds at rest</span>', root);
   const chips = h('div', 'chips', '', root);
   const chipEls = PLATE.map((p, i) => h('div', 'chip', `<i class="c${i}"></i><b>${i + 1}</b><span>${i ? '+' : ''}${p.grams} g</span>`, chips));
-  const doneCard = h('div', 'done', `<div class="ar">طبقٌ واحد، ثلاثة أصناف</div><div class="en serif">One plate, three foods.</div>
+  const doneCard = h('div', 'done', `<div class="ar">طبق واحد، ثلاثة أصناف</div><div class="en serif">One plate, three foods.</div>
     <p class="en">All three photos go to Gemini in one request, which names the whole meal.</p>`, root);
 
   // ---------------- link
-  const linkHead = block(root, 'link-head', [['ar', 'امسح الرمز مرّة واحدة'], ['en serif', 'Scan the code once.']], 0.14);
+  const linkHead = block(root, 'link-head', [['ar', 'امسح الرمز مرة واحدة'], ['en serif', 'Scan the code once.']], 0.14);
   const farHead = block(root, 'far-head', [['ar', 'ثم استخدمه من أي مكان'], ['en serif', 'Then use the scale from any network.'], ['en small', 'Your phone and the scale need no shared Wi-Fi.']], 0.14);
 
   // ---------------- day
   const clock = h('div', 'clock', '', root);
   const clockNum = locked(clock, 'num');
-  const dayHead = block(root, 'day-head', [['ar', 'يذكّرك فقط إن نسيت'], ['en serif', 'Reminders only for meals you haven’t logged.']], 0.14);
+  const dayHead = block(root, 'day-head', [['ar', 'يذكرك عندما تنسى'], ['en serif', 'It reminds you when you forget a meal.']], 0.14);
   const now = h('div', 'now', '', root);
   const hourLabels = [0, 6, 12, 18].map((hh) => h('div', 'hl', String(hh).padStart(2, '0'), root));
   const MEALS = [

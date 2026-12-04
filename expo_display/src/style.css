@@ -39,8 +39,8 @@ body.pointer { cursor: default; }
 
 /* ---------------- rising lines */
 .block { left: 64px; right: 64px; text-align: center; }
-.ln { overflow: hidden; padding: 0.06em 0 0.14em; }
-.ln > span { display: inline-block; will-change: transform; }
+.ln { padding: 0.04em 0 0.1em; }
+.ln > span { display: inline-block; will-change: transform, opacity, filter; }
 
 /* ---------------- film */
 .vignette { inset: 0; visibility: visible !important; background: radial-gradient(ellipse 75% 60% at 50% 48%, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
@@ -56,7 +56,7 @@ body.pointer { cursor: default; }
 .chap { flex: 1; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 14px; opacity: 0.35; transition: opacity .3s; }
 .chap.on { opacity: 1; }
 .chap b { grid-row: 1 / 3; font-size: 22px; color: var(--muted); font-weight: 500; padding-top: 10px; }
-.chap .ar { font-size: 36px; text-align: left; direction: rtl; justify-self: start; line-height: 1.2; }
+.chap .ar { font-size: 30px; white-space: nowrap; text-align: left; direction: rtl; justify-self: start; line-height: 1.2; }
 .chap .en { font-size: 22px; color: var(--muted); }
 .chap i { grid-column: 1 / 3; margin-top: 16px; height: 3px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
 .chap u { display: block; height: 100%; background: var(--green); transform-origin: left; transform: scaleX(0); }
@@ -114,6 +114,7 @@ body.pointer { cursor: default; }
 .chapter-head.low { top: 1420px; }
 .chapter-head .num { font-size: 26px; color: var(--muted); letter-spacing: 0.1em; font-weight: 500; }
 .chapter-head .ar { font-size: 150px; line-height: 1.12; }
+.chapter-head.long .ar { font-size: 112px; line-height: 1.2; }
 .chapter-head .en { font-size: 58px; }
 
 .weight { left: 0; right: 0; top: 1400px; text-align: center; direction: ltr; font-weight: 700; line-height: 1; }
