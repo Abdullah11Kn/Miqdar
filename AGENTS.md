@@ -251,6 +251,12 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
+### 2026-12-04: Both expo videos rendered at 60 fps; the PC zip made (no code changed)
+- Changed: `dist/Miqdar-Expo-1440x2560-60fps.mp4` (film 1, 100 s, about 8 Mb/s) and `dist/Miqdar-Expo-2-1440x2560-60fps.mp4` (film 2, 92 s, about 5 Mb/s), 28 samples a frame. The outdated 30 fps videos and the live-only zip were deleted. `dist/Miqdar-Expo-PC.zip` (185 MB) holds the video player page and its `.bat`, both videos, the live page of both films with its `.bat`, and a READ ME. All of `dist/` stays out of git (fonts).
+- Tested: 8 frames of film 1 and 10 of film 2 read from the MP4s and looked at, including both black ends; the video page in Chrome played film 1 and moved on to film 2 at its end.
+- Not tested / risks: not played on the expo monitor or a Windows PC; the `.bat` files have never run on Windows.
+- Next: Abdullah plays `./expo_display/run_display.sh video`, and tests the zip on the expo PC.
+
 ### 2026-12-04: Expo films: no white burst on the plate; neutral grey studio; cable to the side (commit 2898c73)
 - Decided: Abdullah saw a white circle in the middle of the plate in film 2, and found the background too creamy.
 - Changed: the plate's top is now a flat disc of its own beside the turned rim (a lathe's centre point shaded as a white burst), and has no print-line bump (it shimmered seen from above). Film 2's studio is a neutral light grey (`paper` #adb0b2; it renders at about #bfc4c8 to #cbcfd3) and the fade under the plate's numbers matches it. The cable leaves the back socket and runs out to the side, so it no longer rises behind the scale across the headline in shots from the front.
