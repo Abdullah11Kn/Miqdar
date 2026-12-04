@@ -56,7 +56,10 @@ const W = 2.36;
 const LID = 0.012;
 const STUB = 0.05;              // the post under the plate
 const PLATE_T = 0.045;
-const ARM = { w: 0.38, back: ZB - 0.17, front: ZB - 0.005, bottom: 0.27, top: 2.84, tip: ZB + 0.36, under: 2.6 };
+// The arm's head, as in the close-up photo: the post ends at `top`; above it the head's back rises at a slant to a
+// peak, its top slopes down to a short tip pointing forward, and its underside rises gently to the tip. The camera
+// sits under the head, angled down at the plate.
+const ARM = { w: 0.38, back: ZB - 0.17, front: ZB - 0.005, bottom: 0.27, top: 2.6, peakZ: 0.34, peakY: 0.17, tipZ: 0.47, tipTop: 0.1, tipUnder: 0.055, camZ: 0.29 };
 export const SCALE = {
   width: W,
   top: H,
@@ -68,9 +71,9 @@ export const SCALE = {
   plateBase: H + LID + STUB,
   plateT: PLATE_T,
   plateTop: H + LID + STUB + PLATE_T,
-  armTop: ARM.top,
+  armTop: ARM.top + ARM.peakY,
   cellY: H - 0.12,
-  camera: new THREE.Vector3(0, ARM.under - 0.035, ARM.tip - 0.11), // the lens, under the arm's tip
+  camera: new THREE.Vector3(0, ARM.top - 0.035, ARM.back + ARM.camZ), // the lens, under the arm's head
 };
 
 /** A ghost of a mesh for the x-ray: bright at grazing angles, clear face-on. */
@@ -158,8 +161,9 @@ export function buildScale(screenTexture) {
   // Arm: one piece, its side profile extruded across its width: up the back wall, a chamfered corner, forward to the tip.
   const A = ARM;
   const armShape = new THREE.Shape();
-  [[A.back, A.bottom], [A.front, A.bottom], [A.front, A.under + 0.02], [A.tip, A.under], [A.tip, A.top - 0.09],
-    [A.back + 0.13, A.top], [A.back, A.top - 0.13]].forEach(([z, y], i) => (i ? armShape.lineTo(z, y) : armShape.moveTo(z, y)));
+  [[A.back, A.bottom], [A.front, A.bottom], [A.front, A.top], [A.back + A.tipZ, A.top + A.tipUnder],
+    [A.back + A.tipZ, A.top + A.tipTop], [A.back + A.peakZ, A.top + A.peakY], [A.back, A.top]]
+    .forEach(([z, y], i) => (i ? armShape.lineTo(z, y) : armShape.moveTo(z, y)));
   armShape.closePath();
   const ab = 0.012;
   const armGeo = new THREE.ExtrudeGeometry(armShape, { depth: A.w - 2 * ab, bevelEnabled: true, bevelThickness: ab, bevelSize: ab, bevelSegments: 3 });
@@ -170,13 +174,21 @@ export function buildScale(screenTexture) {
   const armMesh = new THREE.Mesh(armGeo, pla);
   armMesh.castShadow = armMesh.receiveShadow = true;
   // The camera under the tip: a square bezel with the lens.
-  const camHousing = new THREE.Mesh(box(0.16, 0.03, 0.16, 0.01), new THREE.MeshPhysicalMaterial({ color: '#cfccbd', roughness: 0.5 }));
-  camHousing.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.03, 0));
+  // The camera module: a dark square under the head, flat against its underside, the lens aimed at the plate.
+  const camHousing = new THREE.Mesh(box(0.13, 0.035, 0.13, 0.008), new THREE.MeshPhysicalMaterial({ color: '#1d1d1b', roughness: 0.45 }));
+  camHousing.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.035, 0));
+  // aimed at the plate, as the real one is
+  const aim = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, -1, 0),
+    new THREE.Vector3(0, SCALE.plateTop, SCALE.plateZ).sub(SCALE.camera).normalize(),
+  );
+  camHousing.rotation.x = -Math.atan2(A.tipUnder, A.tipZ - (A.front - A.back));
   const lens = new THREE.Mesh(
     new THREE.SphereGeometry(0.04, 48, 24, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
     new THREE.MeshPhysicalMaterial({ color: '#05070a', roughness: 0.05, metalness: 0.2, clearcoat: 1, iridescence: 0.6 }),
   );
-  lens.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.02, 0));
+  lens.position.copy(SCALE.camera).add(new THREE.Vector3(0, 0.012, 0));
+  lens.quaternion.copy(aim);
   arm.add(armMesh, camHousing, lens);
   const armGhost = new THREE.Group();
   armGhost.add(new THREE.Mesh(armGeo, ghostMaterial()));

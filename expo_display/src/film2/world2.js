@@ -13,8 +13,8 @@ import { createPhoneScreen } from './phone2.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const q = new URLSearchParams(location.search);
-const L = Object.fromEntries(Object.entries({ sun: 2.4, env: 0.55, hemi: 0.3, sky: 1.2, exp: 1.0, glow: 0.42 })
-  .map(([k, v]) => [k, q.has(k) ? Number(q.get(k)) : v]));
+const L = Object.fromEntries(Object.entries({ sun: 2.4, env: 0.55, hemi: 0.3, sky: 1.2, exp: 1.0, glow: 0.16, paper: '#b3afa4' })
+  .map(([k, v]) => [k, q.has(k) ? (typeof v === 'string' ? `#${q.get(k)}` : Number(q.get(k))) : v]));
 
 export const X0 = 6.6;      // where the calorie columns stand, to the right of the scale
 const INK = '#111312';
@@ -61,10 +61,10 @@ export async function createWorld2(canvas) {
     g.setIndex(idx);
     g.computeVertexNormals();
     void shape;
-    // A white paper sweep, partly self-lit as a lit studio backdrop is, so it reads white, not grey, and still
-    // takes the soft shadows.
+    // A warm light-grey paper sweep, as white products are shot on: light enough to stay bright and calm, dark
+    // enough that the ivory scale keeps its edges. Partly self-lit, as a lit backdrop is; it still takes the shadows.
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
-      color: '#f4f3ef', roughness: 0.95, metalness: 0, side: THREE.DoubleSide, emissive: '#fbfaf7', emissiveIntensity: L.glow,
+      color: L.paper, roughness: 0.95, metalness: 0, side: THREE.DoubleSide, emissive: L.paper, emissiveIntensity: L.glow,
     }));
     m.receiveShadow = true;
     return m;
@@ -319,6 +319,8 @@ export async function createWorld2(canvas) {
     }
     cam.position.copy(p);
     cam.fov = s.fov;
+    // ?side: a side view of the arm, to compare with the photos (checks only)
+    if (q.has('side')) { p.set(7.5, 2.3, -1.0); focus.set(0, 2.2, -0.95); cam.position.copy(p); }
     cam.updateProjectionMatrix();
     cam.lookAt(focus);
     cam.updateMatrixWorld(true);

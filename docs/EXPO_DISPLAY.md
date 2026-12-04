@@ -96,8 +96,9 @@ is not logged). The QR on the screens looks like one but holds no link, so a vis
   (motion blur), the camera across a lens (depth of field, focused on what the shot is about), the lights across
   their size (soft shadows), and in film 2 a sky light round the room (soft shading under things). Each world's
   `renderFilm(t, n)` sets this up; `window.miqdar.draw(t, { samples: n })` uses it.
-- Film 2's white studio is a real floor that curves up into the wall (a cyclorama), lit by the studio capture and a
-  large softbox, and partly self-lit (`glow`) so it reads white rather than grey, as a lit backdrop does.
+- Film 2's studio is a real floor that curves up into the wall (a cyclorama) in a warm light grey, as white products
+  are shot, so the ivory scale keeps its edges; lit by the studio capture and a large softbox, and partly self-lit
+  (`paper` and `glow` in `world2.js`).
 - Text comes in word by word, from soft focus to sharp (`block` in `src/overlay.js`), with no masks that clip letters.
 - Film 2 is in `src/film2/`: `anim2.js` (its moments, `K2`, and its readings), `models2.js` (banana, biscuits, rice
   grain by grain, chicken, salad, coins, phone), `phone2.js` (the phone's screen), `world2.js`, `overlay2.js` and
