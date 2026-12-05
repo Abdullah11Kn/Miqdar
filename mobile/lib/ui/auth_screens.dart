@@ -244,8 +244,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
     final controller = MiqdarScope.of(context);
     // Decided once, here: a builder that asked again on every rebuild would swap Getting Started
     // for Home the moment its goal is saved, before the scale and reminder pages.
-    final Widget next =
-        controller.needsBodyProfile ? GettingStartedFlow(firstRun: controller.bodyProfileIsFirstRun) : const MainShell();
+    final Widget next = controller.needsBodyProfile
+        ? GettingStartedFlow(firstRun: controller.bodyProfileIsFirstRun)
+        : const MainShell();
     Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
   }
 
@@ -365,58 +366,73 @@ class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateM
                           ),
                         ),
                         const Spacer(),
+                        // On an iPad the logo, headline and buttons keep a phone's width, centred.
                         Center(
-                          child: SizedBox(
-                            key: _slotKey,
-                            width: full.width * _welcomeLockupScale,
-                            height: full.height * _welcomeLockupScale,
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        _rise(
-                          0.42,
-                          0.78,
-                          Text(
-                            s.tr('Weigh it. Snap it.\nKnow what you ate.', 'زِن طعامك وصوّره،\nواعرف ما تأكله.'),
-                            textAlign: TextAlign.center,
-                            style: MiqdarType.titleScreen.copyWith(color: c.ink, fontSize: 34, height: 42 / 34),
-                          ),
-                        ),
-                        const SizedBox(height: 36),
-                        _rise(
-                          0.55,
-                          0.88,
-                          FilledButton(
-                            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-                            onPressed: _getStarted,
-                            child: Text(s.tr('Get Started', 'ابدأ الآن'), style: MiqdarType.button.copyWith(fontSize: 17)),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        _rise(
-                          0.62,
-                          0.94,
-                          OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(56),
-                              foregroundColor: c.ink,
-                              side: BorderSide(color: c.inkMuted, width: 1),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 480),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Center(
+                                  child: SizedBox(
+                                    key: _slotKey,
+                                    width: full.width * _welcomeLockupScale,
+                                    height: full.height * _welcomeLockupScale,
+                                  ),
+                                ),
+                                const SizedBox(height: 28),
+                                _rise(
+                                  0.42,
+                                  0.78,
+                                  Text(
+                                    s.tr(
+                                        'Weigh it. Snap it.\nKnow what you ate.', 'زِن طعامك وصوّره،\nواعرف ما تأكله.'),
+                                    textAlign: TextAlign.center,
+                                    style: MiqdarType.titleScreen.copyWith(color: c.ink, fontSize: 34, height: 42 / 34),
+                                  ),
+                                ),
+                                const SizedBox(height: 36),
+                                _rise(
+                                  0.55,
+                                  0.88,
+                                  FilledButton(
+                                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+                                    onPressed: _getStarted,
+                                    child: Text(s.tr('Get Started', 'ابدأ الآن'),
+                                        style: MiqdarType.button.copyWith(fontSize: 17)),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                _rise(
+                                  0.62,
+                                  0.94,
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      minimumSize: const Size.fromHeight(56),
+                                      foregroundColor: c.ink,
+                                      side: BorderSide(color: c.inkMuted, width: 1),
+                                    ),
+                                    onPressed: () => _openAccounts(signUp: true),
+                                    child: Text(s.tr('Sign Up', 'إنشاء حساب'),
+                                        style: MiqdarType.button.copyWith(fontSize: 17)),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                _rise(
+                                  0.68,
+                                  1.0,
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: c.ink,
+                                      minimumSize: const Size.fromHeight(48),
+                                    ),
+                                    onPressed: () => _openAccounts(signUp: false),
+                                    child: Text(s.tr('Log In', 'تسجيل الدخول'),
+                                        style: MiqdarType.button.copyWith(fontSize: 17)),
+                                  ),
+                                ),
+                              ],
                             ),
-                            onPressed: () => _openAccounts(signUp: true),
-                            child: Text(s.tr('Sign Up', 'إنشاء حساب'), style: MiqdarType.button.copyWith(fontSize: 17)),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        _rise(
-                          0.68,
-                          1.0,
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              foregroundColor: c.ink,
-                              minimumSize: const Size.fromHeight(48),
-                            ),
-                            onPressed: () => _openAccounts(signUp: false),
-                            child: Text(s.tr('Log In', 'تسجيل الدخول'), style: MiqdarType.button.copyWith(fontSize: 17)),
                           ),
                         ),
                       ],

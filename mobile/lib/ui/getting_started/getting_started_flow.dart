@@ -84,6 +84,9 @@ class GettingStartedDraft {
   }
 }
 
+/// The widest Getting Started gets, so on an iPad it reads like a phone page in the middle.
+const double _maxWidth = 560;
+
 /// Getting Started: one question a page, ending in the daily goal, the scale and reminders.
 /// Shown the first time the app needs a body profile; Profile keeps the one-page form for edits.
 class GettingStartedFlow extends StatefulWidget {
@@ -301,44 +304,51 @@ class _GettingStartedFlowState extends State<GettingStartedFlow> {
               final v = details.primaryVelocity ?? 0;
               if (index > 0 && (rtl ? v < -400 : v > 400)) _go(-1);
             },
-            child: Column(children: [
-              _TopBar(
-                progress: steps.length <= 1 ? 0 : index / (steps.length - 1),
-                onBack: index > 0 ? () => _go(-1) : null,
-                onSkip: canSkip ? _skip : null,
-                skipLabel: s.tr('Skip', 'تخطي'),
-              ),
-              Expanded(
-                child: AnimatedSwitcher(
-                  duration: reduced ? const Duration(milliseconds: 150) : MiqdarMotion.page,
-                  switchInCurve: MiqdarMotion.travel,
-                  switchOutCurve: MiqdarMotion.travel.flipped,
-                  layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
-                    children: [...previous, if (current != null) current],
+            // On an iPad the questions keep a phone's reading width, centred, instead of
+            // stretching buttons and rulers across the whole screen. Phones are narrower than this.
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: _maxWidth),
+                child: Column(children: [
+                  _TopBar(
+                    progress: steps.length <= 1 ? 0 : index / (steps.length - 1),
+                    onBack: index > 0 ? () => _go(-1) : null,
+                    onSkip: canSkip ? _skip : null,
+                    skipLabel: s.tr('Skip', 'تخطي'),
                   ),
-                  transitionBuilder: (child, animation) {
-                    if (reduced) return FadeTransition(opacity: animation, child: child);
-                    final incoming = child.key == ValueKey(_step);
-                    final towardsEnd = (_forward ? 1.0 : -1.0) * (rtl ? -1.0 : 1.0);
-                    final from = Offset((incoming ? 0.18 : -0.18) * towardsEnd, 0);
-                    // Material's shared axis: the old page is gone in the first third and the new
-                    // one fades in after it, both sliding the same way, so two pages never overlap.
-                    return FadeTransition(
-                      opacity: CurvedAnimation(
-                        parent: animation,
-                        curve: incoming ? const Interval(0.3, 1) : const Interval(0.7, 1),
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: reduced ? const Duration(milliseconds: 150) : MiqdarMotion.page,
+                      switchInCurve: MiqdarMotion.travel,
+                      switchOutCurve: MiqdarMotion.travel.flipped,
+                      layoutBuilder: (current, previous) => Stack(
+                        fit: StackFit.expand,
+                        children: [...previous, if (current != null) current],
                       ),
-                      child: SlideTransition(
-                        position: Tween(begin: from, end: Offset.zero).animate(animation),
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: KeyedSubtree(key: ValueKey(_step), child: _page(controller, s)),
-                ),
+                      transitionBuilder: (child, animation) {
+                        if (reduced) return FadeTransition(opacity: animation, child: child);
+                        final incoming = child.key == ValueKey(_step);
+                        final towardsEnd = (_forward ? 1.0 : -1.0) * (rtl ? -1.0 : 1.0);
+                        final from = Offset((incoming ? 0.18 : -0.18) * towardsEnd, 0);
+                        // Material's shared axis: the old page is gone in the first third and the new
+                        // one fades in after it, both sliding the same way, so two pages never overlap.
+                        return FadeTransition(
+                          opacity: CurvedAnimation(
+                            parent: animation,
+                            curve: incoming ? const Interval(0.3, 1) : const Interval(0.7, 1),
+                          ),
+                          child: SlideTransition(
+                            position: Tween(begin: from, end: Offset.zero).animate(animation),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: KeyedSubtree(key: ValueKey(_step), child: _page(controller, s)),
+                    ),
+                  ),
+                ]),
               ),
-            ]),
+            ),
           ),
         ),
       ),
@@ -1057,7 +1067,9 @@ class _GettingStartedFlowState extends State<GettingStartedFlow> {
         if (under != null) ...[const SizedBox(height: 6), under],
         const SizedBox(height: 36),
         // The tape runs to the screen's edges, past the page margins.
-        SizedBox(height: 120, child: OverflowBox(maxWidth: MediaQuery.sizeOf(context).width, child: ruler)),
+        SizedBox(
+            height: 120,
+            child: OverflowBox(maxWidth: math.min(MediaQuery.sizeOf(context).width, _maxWidth), child: ruler)),
         if (footer != null) ...[const SizedBox(height: 12), footer],
         const Spacer(flex: 3),
       ]);

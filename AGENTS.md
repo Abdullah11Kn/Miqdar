@@ -251,6 +251,13 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
+### 2026-12-05: Welcome and Getting Started fit an iPad (build 158 for TestFlight)
+- Decided: Abdullah may put an iPad on the expo table for visitors, and asked for the app to work well on it.
+- Changed: the app already ran on iPads (device family 1,2) and its main screens already had the wide sidebar layout. Welcome's logo, headline and buttons, and every Getting Started page, stretched across the whole screen; they now keep a phone's width, centred (480 and 560 points), and the weight ruler bleeds only to that column. Phones are narrower than both widths, so nothing changes on an iPhone.
+- Tested: a temporary render test (deleted) drew Welcome, six Getting Started pages, the result, Link a Scale, Home, Add Meal, Diary, Insights and Profile at iPad mini (744 x 1133), iPad 11-inch portrait and landscape, and 13-inch portrait with the real fonts; looked at, no overflow. The result's 2,100 kcal rolled in once frames were pumped (a first render showing 0,000 was the test, not the app). `flutter analyze`; 345 unit tests.
+- Not tested / risks: not on a real iPad or an iPad simulator; touch on the rulers there unchecked. Arabic and dark on iPad not looked at. Build 157, in Beta App Review for the Expo group, does not have this change; 158 goes to internal testers without review.
+- Next: install 158 on the iPad and phones from TestFlight (internal group "Miqdar").
+
 ### 2026-12-05: First TestFlight upload, build 1.1.0 (157)
 - Decided: the friend accepted Apple's agreements; Abdullah created the app in App Store Connect as "MiqdarApp" (bundle id `sa.edu.kfu.miqdarMobile`, which the friend's team could register: the free team's earlier use did not block it).
 - Changed: nothing in code. Uploaded the archive `release_testflight.sh --no-upload` had made, with `xcodebuild -exportArchive` (destination upload).
