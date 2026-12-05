@@ -251,6 +251,12 @@ when Gemini is down; USB-C is dropped in favor of Wi-Fi.
 
 Newest first. Older history: `git log` and `docs/CHANGELOG_1.1.md`.
 
+### 2026-12-05: New Gemini key on the server, during the expo (no code changed)
+- Decided: at the expo, Abdullah asked whether the API can change without breaking the TestFlight build, then put a new Gemini key in `.env` and asked for the rest to be done.
+- Changed: the new key (a newer `AQ.` style key) is the `GEMINI_API_KEY` secret of the Supabase project, set with `supabase secrets set --yes` on his request. Installed apps use it at once; no new build. The function itself was not redeployed.
+- Tested: Google listed models for the key (gemini-3.1-flash-lite, gemini-3.5-flash-lite and gemini-flash-latest all present); the server's stored secret hash matches the key in `.env`; one text request through the relay with a new anonymous session answered (HTTP 200, gemini-3.1-flash-lite, 6 s).
+- Not tested / risks: whether the new key has billing and what its limits are was not checked; no food photo has been sent with it.
+
 ### 2026-12-05: Welcome and Getting Started fit an iPad (build 160 on TestFlight, commit fcec23c)
 - Decided: Abdullah may put an iPad on the expo table for visitors, and asked for the app to work well on it.
 - Changed: the app already ran on iPads (device family 1,2) and its main screens already had the wide sidebar layout. Welcome's logo, headline and buttons, and every Getting Started page, stretched across the whole screen; they now keep a phone's width, centred (480 and 560 points), and the weight ruler bleeds only to that column. Phones are narrower than both widths, so nothing changes on an iPhone.
