@@ -161,7 +161,7 @@ flowchart TD
   - Formula: $\text{Weight (g)} = \frac{\text{Raw Reading} - \text{Offset}}{\text{Reference Unit}}$.
 - **Camera Module 3 (IMX708 autofocus)**:
   - Mounted on an overhead bracket at approximately 30–40 cm height angled down at the weighing plate.
-  - **4-Tier Capture Cascade** in `ScaleHardwareAdapter.capture_photo()` ([app.py](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/app.py)):
+  - **4-Tier Capture Cascade** in `ScaleHardwareAdapter.capture_photo()` ([app.py](app.py)):
     1. Python `picamera2` module: Direct in-memory buffer capture.
     2. `rpicam-still` CLI: The official Raspberry Pi OS (Bookworm) command (`rpicam-still -t 800 -o <path> --width 1280 --height 960 -n`).
     3. `libcamera-still` CLI: The official Raspberry Pi OS (Bullseye) command (`libcamera-still -t 800 -o <path> --width 1280 --height 960 -n`).
@@ -170,7 +170,7 @@ flowchart TD
 
 ### 3.2 Backend Service & Recognition Engine (`backend/miqdar_backend/`)
 - **Primary AI Vision Model**: **`gemini-3.1-flash-lite-preview`**
-  - Configured in [recognition.py](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/backend/miqdar_backend/recognition.py).
+  - Configured in [recognition.py](backend/miqdar_backend/recognition.py).
   - Multimodal prompt instructs Gemini to output structured JSON:
     ```json
     [
@@ -182,9 +182,9 @@ flowchart TD
   - Preprocessing: Image is automatically downsampled using high-quality Lanczos resampling (max 768px) and compressed to JPEG quality 80 to minimize network token transfer while preserving visual clarity.
   - In-memory thread-safe LRU Cache (`RECOGNITION_CACHE`): Repeat captures of identical dishes return instantly (0 ms AI latency).
   - Retry & Fallback Cascade: If the primary model returns 404, 429, 500, 502, 503, or 504, it immediately attempts fallbacks: `gemini-3-flash-preview` $\rightarrow$ `gemini-2.5-flash-image` $\rightarrow$ `gemini-flash-latest`.
-- **Sequential Capture Gating** ([service.py](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/backend/miqdar_backend/service.py)):
+- **Sequential Capture Gating** ([service.py](backend/miqdar_backend/service.py)):
   - Prevents accidental double-logging. A new capture is only processed if the weight changed by $> 5.0\text{ g}$ or the visual hash changed.
-- **Clinical Alert Engine** ([alert_engine.py](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/backend/miqdar_backend/alert_engine.py)):
+- **Clinical Alert Engine** ([alert_engine.py](backend/miqdar_backend/alert_engine.py)):
   - Strictly evaluated in under $10\text{ ms}$ (exceeding the $\le 4,000\text{ ms}$ clinical requirement).
   - Computes the user's cumulative 24-hour intake including the pending meal against configured limits:
     - **Sodium**: Warns if single meal $> 800\text{ mg}$ or daily total $> 2,300\text{ mg}$ ($1,500\text{ mg}$ for hypertension).
@@ -193,16 +193,16 @@ flowchart TD
     - **Potassium & Protein**: Checks renal (CKD) safety thresholds.
 
 ### 3.3 Flutter Mobile Application (`mobile/`)
-- **State Management**: Built on `ChangeNotifier` and `Provider` via [AppController](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/mobile/lib/app_controller.dart).
-- **Scale Telemetry Client**: [ScaleHardwareService](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/mobile/lib/services/api_service.dart) runs an adaptive background polling loop (every 500ms) against `/scale/live`.
+- **State Management**: Built on `ChangeNotifier` and `Provider` via [AppController](mobile/lib/app_controller.dart).
+- **Scale Telemetry Client**: [ScaleHardwareService](mobile/lib/services/api_service.dart) runs an adaptive background polling loop (every 500ms) against `/scale/live`.
   - Automatically detects scale disconnection, renders an "Offline" badge, and offers a one-tap dialog to update the server URL.
   - Automatically receives live capture events pushed from physical button presses on the scale.
-- **Review & Logging UI** ([scan_and_add_screen.dart](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/mobile/lib/ui/scan_and_add_screen.dart)):
+- **Review & Logging UI** ([scan_and_add_screen.dart](mobile/lib/ui/scan_and_add_screen.dart)):
   - Hero image card displays the real camera photo captured by the scale.
   - **Tap-to-Expand**: Tapping the photo opens a full-screen `InteractiveViewer` with pinch-to-zoom and pan.
   - Ranked Candidates Carousel: Displays Top-3 candidate foods recognized by Gemini. Tapping another candidate dynamically recalculates nutrients for the measured weight.
 - **Offline Resilience**:
-  - Local SQLite database on the mobile device ([local_database.dart](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/mobile/lib/data/local_database.dart)) retains 90+ days of meal history, allowing full offline browsing and diary inspection.
+  - Local SQLite database on the mobile device ([local_database.dart](mobile/lib/data/local_database.dart)) retains 90+ days of meal history, allowing full offline browsing and diary inspection.
 
 ---
 
@@ -397,7 +397,7 @@ This runs:
 3. **Raspberry Pi Camera Module 3 Drivers**:
    - Raspberry Pi OS **Bookworm** uses `rpicam-still` (the old `raspistill` is obsolete).
    - Raspberry Pi OS **Bullseye** uses `libcamera-still`.
-   - [app.py](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/app.py) handles both automatically via CLI subprocess if Python `picamera2` is not installed inside the virtualenv.
+   - [app.py](app.py) handles both automatically via CLI subprocess if Python `picamera2` is not installed inside the virtualenv.
 4. **Scale Calibration**:
    - If the measured weight differs from actual grams, run `python3 scale.py` on the Raspberry Pi to perform zero-tare and calibrate with a known weight (e.g. 100g or 500g). The calibrated values are stored in `scale_calibration.json`.
 5. **Database Rebuilding**:

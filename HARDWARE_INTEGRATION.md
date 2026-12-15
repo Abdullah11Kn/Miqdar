@@ -9,7 +9,7 @@
 
 ## 1. Executive Summary
 
-This document explains the unified integration connecting the physical **Raspberry Pi 4B Smart Scale**, the **Gemini Vision AI Engine**, the **SQLite Nutrition Database**, and the **Flutter Mobile Application** into a single master application: [`app.py`](file:///Users/q2q2312345gmail.com/Documents/senior%20project%20api%20test/app.py).
+This document explains the unified integration connecting the physical **Raspberry Pi 4B Smart Scale**, the **Gemini Vision AI Engine**, the **SQLite Nutrition Database**, and the **Flutter Mobile Application** into a single master application: [`app.py`](app.py).
 
 The application fulfills all 6 steps required in the Electrical Engineering (EE) Handover:
 1. **Screen UI (`app.py`)**: 640×480 capacitive touch interface specifically built for the Waveshare 3.5" DSI LCD (E).

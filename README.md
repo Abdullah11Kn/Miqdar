@@ -1,154 +1,105 @@
-# Miqdar (مقدار) Full-Stack Smart Nutrition Scale & Mobile System
+<div align="center">
 
-> 📖 **Developer & AI Agent Handover Guide**: For incoming agents and developers continuing work on hardware drivers, mobile UI, backend logic, or AI vision, please see the complete master guide: [AGENT_HANDOVER.md](AGENT_HANDOVER.md).
+# Miqdar (مقدار)
 
-Miqdar is an end-to-end smart nutrition platform developed for the Senior Capstone Project. It connects a hardware smart kitchen scale and camera to a real-time REST backend with Gemini AI vision recognition, a clinically-referenced SQLite food and nutrient database, clinical threshold alerts, explainable meal recommendations, and a Flutter mobile application.
+**A smart kitchen scale and mobile app that recognizes your food, weighs it and tells you exactly what you're eating.**
+
+Senior capstone project · Flutter · Python · Gemini Vision · Raspberry Pi
+
+</div>
 
 ---
 
-## 1. Project Architecture
+## What it does
+
+Put a plate on the Miqdar scale. A camera captures the dish, AI recognizes it (including Saudi dishes like kabsa, mandi, jareesh and saleeg), and the scale's exact weight is used to calculate calories and nutrients from a verified nutrition database. The meal appears in the mobile app, which tracks your daily goals, warns you when you approach limits such as sodium or sugar, and suggests meals with a clear explanation of why.
+
+## Results
+
+Food recognition was benchmarked on **400 labeled images** across 35 dishes ([full report](evaluation/EVALUATION_400_REPORT.md)):
+
+| Metric | Result |
+| --- | --- |
+| Top-1 accuracy | **87.0%** |
+| Top-3 accuracy | **96.0%** |
+| Macro F1-score | **90.4%** |
+| Cooking method identified | **94.2%** |
+| Mean recognition time | **2.6 s** (P95: 3.4 s) |
+
+Saudi traditional dishes reached 97.4% top-3 accuracy. Most errors were between visually similar rice dishes, such as mandi and kabsa.
+
+## Features
+
+- **Food recognition:** Gemini Vision returns ranked dish candidates in Arabic and English. The AI only names the food: nutrition values always come from the database, never from the model.
+- **Accurate nutrition:** calories, protein, carbs, fat, fiber, sugar, sodium and potassium, scaled by the real weight against a database built from SFDA and USDA references (38 foods, 197 Arabic and English aliases).
+- **Health alerts:** warnings as you approach daily limits, with thresholds for conditions like diabetes and hypertension.
+- **Explainable recommendations:** meal suggestions based on your goals, exclusions and the last 14 days of meals, with the reasons shown.
+- **History and trends:** 90+ days of meal history, charts and goal tracking, stored on the device and usable offline.
+- **Scale device:** a Raspberry Pi 4B with an HX711 load cell, camera and 3.5" touchscreen, which pairs with the phone and syncs meals live.
+- **Speed and cost:** images are downscaled before upload, repeated scans are cached, and the app falls back to a second model when the first is rate-limited.
+
+## Architecture
 
 ```mermaid
 flowchart TD
-  A["Miqdar Hardware Scale & Camera"] --> B["Flutter Mobile App (iOS / Android / Web)"]
-  B -->|"POST /recognize (Image + Weight)"| C["Miqdar Python REST Backend"]
-  C -->|"Visual Feature Classification"| D["Gemini 3.1 Flash-Lite AI Vision Engine"]
-  D -->|"Ranked Food Candidates"| C
-  C -->|"Match Canonical Food & Scale Nutrients"| E["SQLite Nutrition Database (SFDA & USDA Referenced)"]
-  E -->|"Macronutrients & Micronutrients"| F["Alert Engine (≤ 4 s clinical evaluation)"]
-  F -->|"Evaluated Alerts & Nutrient Profile"| B
-  E -->|"90-Day Meal Log & Health Profile"| G["Explainable Recommendation Engine"]
-  G -->|"Personalized Suggestions"| B
+  A["Smart scale + camera (Raspberry Pi)"] --> C
+  B["Flutter mobile app"] -->|"POST /recognize (image + weight)"| C["Python REST backend"]
+  C -->|"Classify dish"| D["Gemini Vision"]
+  D -->|"Ranked candidates"| C
+  C -->|"Match food, scale nutrients by weight"| E["SQLite nutrition database (SFDA + USDA)"]
+  E --> F["Alert engine"]
+  F -->|"Nutrients + alerts"| B
+  E -->|"Meal history + health profile"| G["Recommendation engine"]
+  G -->|"Explained suggestions"| B
 ```
 
----
+## Tech stack
 
-## 2. Directory Structure
+| Layer | Technology |
+| --- | --- |
+| Mobile app | Flutter (Dart), sqflite for offline storage |
+| Backend | Python REST API, SQLite |
+| AI | Google Gemini Vision (`gemini-3.1-flash-lite`) |
+| Hardware | Raspberry Pi 4B, HX711 load cell, Pi camera, Waveshare 3.5" touchscreen |
+| Evaluation | Python scripts for accuracy, F1 and latency benchmarks |
 
-The repository is organized into distinct, clean modules:
+## Repository structure
 
 ```
-senior-project-api-test/
-├── backend/                  # Python REST API server & core service logic
-│   ├── miqdar_backend/
-│   │   ├── alert_engine.py   # Clinical threshold alert logic (≤ 4 sec evaluation)
-│   │   ├── database.py       # SQLite interface & nutrient scaling
-│   │   ├── recognition.py    # Gemini Vision AI provider (LANCZOS token optimization, caching, fallback)
-│   │   ├── recommendations.py# Explainable meal suggestion engine
-│   │   ├── server.py         # Threading HTTP REST API server
-│   │   └── service.py        # Recognition pipeline orchestrator
-│   ├── tests/                # Automated Python unit & acceptance tests (100% pass)
-│   ├── requirements.txt      # Backend dependencies
-│   └── .env                  # Backend environment configuration
-│
-├── mobile/                   # Production-ready Flutter mobile application
-│   ├── lib/
-│   │   ├── app.dart          # App routing and theme
-│   │   ├── app_controller.dart# Central state management (meals, pairing, sync)
-│   │   ├── main.dart         # Flutter entry point
-│   │   ├── data/             # On-device SQLite database (91-day meal history)
-│   │   ├── models/           # Nutrient models, alert rules, health profiles
-│   │   ├── services/         # REST API client & local alert evaluation
-│   │   └── ui/               # 14 complete screens (Scan, History, Goals, Profile, etc.)
-│   ├── test/                 # Flutter widget & unit tests
-│   └── pubspec.yaml          # Flutter package dependencies
-│
-├── database/                 # SQLite database and deterministic build scripts
-│   ├── miqdar_nutrition.db   # Seeded SQLite database (38 foods, 197 aliases)
-│   ├── schema.sql            # Full DDL with provenance, audit trails, and SHA-256
-│   ├── scripts/              # build_database.py, sync_sfda.py, sync_usda_fdc.py
-│   └── seed/                 # foods.csv, aliases.csv, sources.csv
-│
-├── docs/                     # Specifications & engineering logs
-│   ├── API_CONTRACT.md       # Formal REST API endpoints specification
-│   ├── FIGMA_TO_FLUTTER.md   # Design mapping documentation
-│   ├── GEMINI_SERVER_SETUP.md# Vision AI server guide
-│   └── VERIFICATION.md       # Acceptance testing & SLO verification log
-│
-├── evaluation/               # Academic evaluation suite for Senior Project research
-│   ├── EVALUATION_400_REPORT.md # Comprehensive 400-sample F1-score evaluation report
-│   ├── evaluation_400_dataset.csv # 400-sample benchmark dataset across Saudi dishes
-│   ├── evaluation_sheet.csv  # 400-sample benchmark dataset across Saudi dishes
-│   ├── evaluate_dataset.py   # Automated batch accuracy evaluation script
-│   ├── compare_models.py     # Multi-model comparison benchmark
-│   ├── compute_metrics.py    # Top-1, Top-3, dish/category F1 calculation metrics
-│   ├── generate_report.py    # Generator script for academic evaluation report
-│   └── food_ai.py            # Reference vision evaluation core
-│
-├── run_checks.sh             # End-to-end acceptance check runner (Python + Flutter)
-├── start_server.sh           # Backend server launch script
-└── requirements.txt          # Root Python dependencies
+├── app.py                 # Scale device app: touchscreen UI + embedded REST API
+├── hardware.py, scale.py  # Load cell and camera drivers (from the EE team)
+├── backend/               # REST API: recognition, nutrition, alerts, recommendations + tests
+├── mobile/                # Flutter mobile app + tests
+├── database/              # SQLite database, schema, seed data and build scripts
+├── evaluation/            # 400-image benchmark, metrics and reports
+└── docs/                  # API contract, design mapping, setup and verification
 ```
 
----
+## Run it
 
-## 3. Quick Start
+Requirements: Python 3.10+, Flutter, and a Gemini API key.
 
-### Step 1: Run Acceptance Checks
-Verify that both the Python backend and Flutter mobile applications pass all unit tests and static analysis:
 ```bash
-./run_checks.sh
-```
+cp .env.example .env          # add your GEMINI_API_KEY
+pip install -r requirements.txt
+./start_server.sh             # backend on http://localhost:8080
 
-### Step 2: Start the Backend Server
-Launch the REST API server (listening on `0.0.0.0:8080`):
-```bash
-./start_server.sh
-```
-
-Test health:
-```bash
-curl http://127.0.0.1:8080/health
-```
-Response:
-```json
-{
-  "status": "ok",
-  "database": "miqdar_nutrition.db",
-  "recognition": {
-    "provider": "gemini",
-    "model": "gemini-3.1-flash-lite",
-    "configured": true
-  }
-}
-```
-
-### Step 3: Run the Flutter Mobile Application
-In a separate terminal:
-```bash
 cd mobile
-flutter run
+flutter run                   # or: flutter run -d chrome
 ```
 
-To run on macOS desktop or web:
-```bash
-cd mobile
-flutter run -d macos
-# or:
-flutter run -d chrome
-```
+Run all backend and Flutter checks with `./run_checks.sh`. On a computer without the scale hardware, `app.py` uses a simulated scale and sample images.
 
----
+## Documentation
 
-## 4. Vision AI & Recognition Pipeline
+| Document | Contents |
+| --- | --- |
+| [API.md](API.md) | REST endpoints with request and response examples |
+| [HARDWARE_INTEGRATION.md](HARDWARE_INTEGRATION.md) | How the scale, AI, database and app connect |
+| [DESIGN.md](DESIGN.md) | Visual design system |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes |
+| [AGENT_HANDOVER.md](AGENT_HANDOVER.md) | Full developer handover guide |
 
-1. **Token & Latency Optimization**: Images from the camera/phone are automatically preprocessed with EXIF orientation correction, flattened for alpha transparency, and downscaled to $\le 384$px using LANCZOS resampling. This minimizes Gemini image tokens and ensures rapid inference (~1.5s).
-2. **Multi-Model Fallback**: The primary model is `gemini-3.1-flash-lite`. If rate limits (429) or transient provider errors occur, the backend automatically falls back to `gemini-3.5-flash-lite`.
-3. **SHA-256 Memory Caching**: Repeated scans of the same food plate return cached candidate predictions in $< 1$ ms without making duplicate cloud requests.
-4. **Predefined Database Scaling**: Gemini is strictly used to identify food candidates. Exact macronutrients (calories, protein, carbs, fat, fiber, sugar, sodium, potassium) are scaled mathematically based on the physical scale weight in grams against the reviewed SQLite database.
-5. **Saudi Traditional Dishes**: Full bilingual support for iconic dishes: Chicken/Lamb Kabsa, Chicken/Lamb Mandi, Bukhari Rice, Jareesh, Margoog, Qursan, Saleeg, Lamb Haneeth, Southern Areeka, Masoub, Mutabbaq, Shawarma, Falafel, and various date cultivars (Medjool, Ajwa, Sukari).
+## Team
 
----
-
-## 5. Key REST API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/health` | Server status and active AI recognition provider |
-| `POST` | `/recognize` | Food recognition + scale weight scaling + alert check |
-| `GET` | `/foods` | Search canonical food registry and aliases |
-| `GET` | `/history` | Query user meal logs (supports $\ge 90$ days) |
-| `POST` | `/sync/meals` | Synchronize offline meal logs from the mobile device |
-| `POST` | `/recommendations` | Explainable meal recommendations based on history & health goals |
-| `GET` / `PUT` | `/goals` | Retrieve and update user daily nutritional targets |
-| `GET` / `PUT` | `/health-profile` | Manage chronic conditions, allergies, and dietary preferences |
+Built as a senior capstone project together with an Electrical Engineering team, who designed the scale hardware and its drivers.
